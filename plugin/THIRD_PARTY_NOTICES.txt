@@ -31,7 +31,7 @@ SOFTWARE.
 
 -------------------------------------------------------------------------------
 
-The VDO.Ninja SDK 1.5.5 and node-datachannel 0.33.2 are licensed under the
+The VDO.Ninja SDK 1.5.5 and node-datachannel 0.33.7 are licensed under the
 Mozilla Public License 2.0. Their source distributions and license files are
 included under node_modules/@vdoninja/sdk and node_modules/node-datachannel.
 
