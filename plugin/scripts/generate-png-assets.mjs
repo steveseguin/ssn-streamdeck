@@ -46,13 +46,6 @@ const assets = {
 		mark: "check"
 	}
 };
-const pluginAsset = {
-	bgA: [18, 24, 34],
-	bgB: [34, 44, 60],
-	fg: [88, 166, 255],
-	fg2: [75, 214, 185],
-	mark: "broadcast"
-};
 const encoderAssets = {
 	timer: {
 		bgA: [13, 25, 40],
@@ -75,9 +68,6 @@ for (const [name, config] of Object.entries(assets)) {
 	await writePng(join(process.cwd(), "imgs", name + "@2x.png"), renderAsset(config, KEY_SIZE * 2), KEY_SIZE * 2, KEY_SIZE * 2);
 }
 
-await writePng(join(process.cwd(), "imgs", "plugin.png"), renderAsset(pluginAsset, 256), 256, 256);
-await writePng(join(process.cwd(), "imgs", "plugin@2x.png"), renderAsset(pluginAsset, 512), 512, 512);
-
 for (const [name, config] of Object.entries(encoderAssets)) {
 	await writePng(join(process.cwd(), "imgs", name + ".png"), renderAsset(config, 72), 72, 72);
 	await writePng(join(process.cwd(), "imgs", name + "@2x.png"), renderAsset(config, 144), 144, 144);
@@ -91,17 +81,6 @@ function drawMark(canvas, config) {
 	const shadow = [0, 0, 0, 82];
 	const fg = [...config.fg, 255];
 	const fg2 = [...config.fg2, 255];
-
-	if (config.mark === "broadcast") {
-		drawRing(canvas, 72, 74, 47, 8, shadow, 0, 3);
-		drawRing(canvas, 72, 74, 47, 8, fg);
-		drawRing(canvas, 72, 74, 30, 7, fg2);
-		drawCircle(canvas, 72, 74, 12, shadow, 0, 3);
-		drawCircle(canvas, 72, 74, 12, fg);
-		drawRoundedRect(canvas, 45, 96, 54, 22, 8, shadow, 0, 3);
-		drawRoundedRect(canvas, 45, 96, 54, 22, 8, fg2);
-		return;
-	}
 
 	if (config.mark === "preset") {
 		// Fallback key for the Preset Command action: a key face with a play mark.

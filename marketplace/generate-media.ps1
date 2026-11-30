@@ -1,7 +1,7 @@
 Add-Type -AssemblyName System.Drawing
 
-$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$pluginRoot = Join-Path $root "ssn-streamdeck\plugin\imgs"
+$root = Split-Path -Parent $PSScriptRoot
+$pluginRoot = Join-Path $root "plugin\imgs"
 $outputRoot = $PSScriptRoot
 
 function New-RoundedPath {
