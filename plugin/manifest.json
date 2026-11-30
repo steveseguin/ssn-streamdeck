@@ -7,7 +7,7 @@
 	"SupportURL": "https://github.com/steveseguin/ssn-streamdeck/issues",
 	"Description": "Control Social Stream Ninja from Stream Deck keys: overlays, docks, queues, polls, chat actions, and desktop app source controls for live streams.",
 	"Version": "0.2.6.0",
-	"SDKVersion": 2,
+	"SDKVersion": 3,
 	"Software": {
 		"MinimumVersion": "6.9"
 	},
