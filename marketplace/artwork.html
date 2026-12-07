@@ -22,9 +22,7 @@ p { font-size:43px; line-height:1.28; letter-spacing:-.028em }
 #thumbnail .brand { color:#e8def8; font-size:35px; gap:22px }
 #thumbnail .brand img { width:86px; height:84px }
 #thumbnail h1 { position:absolute; top:252px; left:89px; font-size:133px; line-height:.99 }
-#thumbnail p { position:absolute; top:670px; left:276px; font-weight:600; font-size:44px; letter-spacing:-.04em; width:625px; line-height:1.12; color:#ddd2f1 }
-.hero-key { position:absolute; z-index:1; left:102px; top:655px; display:grid; place-items:center; width:130px; height:130px; border:8px solid #312e40; border-radius:35px; background:#10111c; box-shadow:0 12px 0 #080710, 0 21px 25px #100d1bb0; transform:rotate(-8deg) }
-.hero-key img { width:104px; height:104px; border-radius:19px }
+#thumbnail p { position:absolute; top:620px; left:94px; font-weight:600; font-size:44px; letter-spacing:-.04em; width:625px; line-height:1.12; color:#ddd2f1 }
 #gallery-featured { background:var(--paper) }
 #gallery-featured h2 { position:absolute; left:90px; top:52px; font-size:103px }
 .compare { position:absolute; left:94px; right:94px; top:195px; display:grid; grid-template-columns:1fr 1fr; gap:46px }
@@ -33,22 +31,14 @@ figure { margin:0 }
 .compare figcaption { display:flex; align-items:center; gap:16px; margin-top:21px; font-size:41px; font-weight:650; letter-spacing:-.035em }
 .arrow { position:absolute; z-index:1; top:442px; left:904px; width:112px; height:112px; background:var(--ink); color:var(--paper); border:8px solid var(--paper); border-radius:50%; display:grid; place-items:center; font-size:63px; line-height:1 }
 #gallery-controls { background:var(--lavender) }
+.panel-shot { position:absolute; right:94px; top:50%; transform:translateY(-50%); width:940px; height:auto; display:block }
+#gallery-controls .panel-shot { right:170px; width:805px }
 .side-copy { position:absolute; left:94px; top:267px; width:710px }
 .side-copy p { margin-top:43px; max-width:675px }
-.deck { position:absolute; padding:40px; display:grid; grid-template-columns:repeat(3,239px); gap:26px; background:linear-gradient(138deg,#494857,#20202b 33%,#100e18); border:4px solid #555360; border-radius:64px; box-shadow:12px 27px 0 #100e17,18px 58px 68px #33254665; right:34px; top:170px; transform:rotate(-7deg) }
-.key { width:239px; height:241px; display:grid; place-content:center; justify-items:center; overflow:hidden; background:linear-gradient(140deg,#212635,#151822); box-shadow:0 0 0 7px #0b0a10, inset 2px 3px 4px #76768558, inset -3px -4px 5px #0008; border-radius:29px; color:white; text-align:center; font-size:32px; line-height:1.06; font-weight:600; letter-spacing:-.025em }
-.key img { width:216px; height:213px; object-fit:contain; border-radius:20px; }
 #gallery-dials { background:radial-gradient(ellipse at 88% 10%,#38475a 0,transparent 63%),#17232c; color:var(--paper) }
 #gallery-dials .side-copy { top:259px; width:715px }
 #gallery-dials h2 { color:#9ff0ce }
 #gallery-dials p { color:#e2e6df; max-width:665px }
-.console { position:absolute; top:183px; left:841px; width:1210px; background:linear-gradient(157deg,#4e5154,#292c30 17%,#191b1d 72%,#333739); border:4px solid #636868; border-radius:55px; padding:55px 53px 47px; box-shadow:10px 19px 0 #111315, 2px 42px 60px #0008; transform:rotate(-4deg); }
-.display { display:flex; gap:3px; padding:10px; border-radius:18px; background:#07090c; box-shadow:0 1px 2px #909494; width:max-content }
-.screen { position:relative; width:440px; height:220px; background:#0f172a; border-radius:5px; overflow:hidden }
-.readout { position:absolute; display:flex; align-items:center; white-space:nowrap; line-height:1; font-family:Arial,sans-serif; }
-.knobs { display:flex; gap:235px; padding:48px 0 5px 111px }
-.knob { width:207px; height:207px; border-radius:50%; padding:15px; background:repeating-conic-gradient(#4d5153 0deg,#191b1c 2deg,#313536 4deg); box-shadow:7px 14px 14px #08090ac9, -2px -2px 2px #aaa6; }
-.knob::before { content:""; display:block; width:100%; height:100%; border-radius:50%; background:linear-gradient(145deg,#666a6b,#35383a 55%,#27292a); box-shadow:inset 1px 2px 2px #909494; }
 #gallery-setup { background:#f4e9d8 }
 #gallery-setup .side-copy { top:249px; width:700px }
 #gallery-setup h2 { font-size:119px }
@@ -62,7 +52,6 @@ figure { margin:0 }
   <div class="brand"><img src="../docs/images/ninja-mark.png" alt="">For Stream Deck</div>
   <h1>Social<br>Stream Ninja</h1>
   <p>Put live chat on screen<br>with a key press.</p>
-  <div class="hero-key"><img src="../plugin/imgs/commands/queue-next.png" alt="Next in queue"></div>
 </section>
 <section id="gallery-featured">
   <h2>Feature a message from chat.</h2>
@@ -73,60 +62,17 @@ figure { margin:0 }
 </section>
 <section id="gallery-controls">
   <div class="brand"><img src="../docs/images/ninja-mark.png" alt="">Stream Deck keys</div>
-  <div class="side-copy"><h2>Choose your<br>show keys.</h2><p>Feature the next message, clear the overlay, or start a timer with a dedicated key.</p></div>
-  <div class="deck" id="keys"></div>
+  <div class="side-copy"><h2>Choose a<br>command.</h2><p>Feature the next message in your chat queue with a key press.</p></div>
+  <img class="panel-shot" src="../docs/images/preset-command-settings.png" alt="Preset Command settings with Next in queue selected and its key preview">
 </section>
 <section id="gallery-dials">
   <div class="brand"><img src="../docs/images/ninja-mark.png" alt="">Stream Deck +</div>
-  <div class="side-copy"><h2>Browse chat<br>with a dial.</h2><p>Turn to browse, press to pin, or tap the screen to feature a message.</p></div>
-  <div class="console"><div class="display"><div class="screen" id="chat-feed"></div><div class="screen" id="timer"></div></div><div class="knobs"><div class="knob"></div><div class="knob"></div></div></div>
+  <div class="side-copy"><h2>Browse chat<br>with a dial.</h2><p>Turn to browse messages. Press to pin one, then tap the display to feature the next pinned message.</p></div>
+  <img class="panel-shot" src="../docs/images/chat-review-settings.png" alt="Chat Review settings and dial gestures">
 </section>
 <section id="gallery-setup">
   <div class="brand"><img src="../docs/images/ninja-mark.png" alt="">Stream Deck setup</div>
   <div class="side-copy"><h2>Connect your<br>session.</h2><p>Add the Setup key, paste your SSN session ID or overlay URL, then choose <b>Test Connection</b>.</p></div>
   <div class="settings"><img src="../docs/images/stream-deck-setup.png" alt="Session ID and Test Connection in Stream Deck"></div>
 </section>
-<script>
-const presets = [
-  [0,0,"Next in queue"],[1,0,"Clear overlay"],[2,0,"Start timer"],
-  [3,0,"Start credits"],[3,1,"Run workflow"],[4,1,"Next pinned"]
-];
-for (const [column,row,label] of presets) {
-  const key=document.createElement("div");
-  key.className="key";
-  const crop=document.createElement("div");
-  crop.setAttribute("role","img");
-  crop.setAttribute("aria-label",label);
-  // The preview is a five-column screenshot of the plugin's actual keys.
-  crop.style.cssText="width:206px;height:206px;border-radius:16px;background-image:url(../docs/images/command-preview.png);background-size:1153.6px 481.6px";
-  crop.style.backgroundPosition=(-19-column*224)+"px "+(-22-row*224)+"px";
-  key.append(crop);
-  document.getElementById("keys").append(key);
-}
-function renderDisplay(id,layout,feedback) {
-  const screen=document.getElementById(id);
-  const scale=2.2;
-  for (const item of layout.items) {
-    if (item.key==="background") continue;
-    const el=document.createElement("div");
-    const [x,y,width,height]=item.rect.map(value=>value*scale);
-    el.className="readout";
-    Object.assign(el.style,{left:x+"px",top:y+"px",width:width+"px",height:height+"px"});
-    if (item.type==="bar") {
-      el.style.background="linear-gradient(to right,#38bdf8 50%,#253247 50%)";
-    } else {
-      el.style.justifyContent=({left:"flex-start",right:"flex-end",center:"center"})[item.alignment];
-      el.style.color=item.color;
-      el.style.fontSize=item.font.size*scale+"px";
-      el.style.fontWeight=item.font.weight;
-      el.textContent=feedback[item.key];
-    }
-    screen.append(el);
-  }
-}
-if (location.hash==="#gallery-dials") {
-  renderDisplay("chat-feed",chatLayout,{platform:"YOUTUBE",name:"Ava",message:"One more song?",hint:"1/3  TURN browse  PRESS pin",touchHint:"TAP feature  HOLD unpin"});
-  renderDisplay("timer",timerLayout,{title:"Stream Timer",status:"RUNNING",value:"02:35",hint:"TURN ±10s · PUSH ▶/Ⅱ",gestureHint:"PUSH+TURN ×6 · HOLD SCREEN ↺"});
-}
-</script>
 </html>

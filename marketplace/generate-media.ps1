@@ -12,16 +12,7 @@ $output = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $work = [IO.Directory]::CreateDirectory((Join-Path $tempRoot ("ssn-marketplace-" + [guid]::NewGuid().ToString("N")))).FullName
 try {
-    $templatePath = Join-Path $PSScriptRoot "artwork.html"
-    $template = [IO.File]::ReadAllText($templatePath)
-    $templateUrl = [Uri]::new($templatePath).AbsoluteUri
-    $layoutDir = Join-Path $PSScriptRoot "../plugin/layouts"
-    $chat = [IO.File]::ReadAllText((Join-Path $layoutDir "chat-feed.json"))
-    $timer = [IO.File]::ReadAllText((Join-Path $layoutDir "timer.json"))
-    $template = $template.Replace('<meta charset="utf-8">', "<meta charset='utf-8'><base href='$templateUrl'><script>const chatLayout=$chat, timerLayout=$timer;</script>")
-    $page = Join-Path $work "artwork.html"
-    [IO.File]::WriteAllText($page, $template)
-    $url = [Uri]::new($page).AbsoluteUri
+    $url = [Uri]::new((Join-Path $PSScriptRoot "artwork.html")).AbsoluteUri
     Add-Type -AssemblyName System.Drawing
     foreach ($name in @("app-icon","thumbnail","gallery-featured","gallery-controls","gallery-dials","gallery-setup")) {
         $width, $height = if ($name -eq "app-icon") { 288, 288 } else { 1920, 960 }

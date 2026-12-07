@@ -12,6 +12,8 @@ Add the Setup key and paste your Social Stream Ninja session ID or overlay URL. 
 
 Requires Stream Deck 6.9 or later and the Social Stream Ninja desktop app or Chrome extension. Source controls require the desktop app. Timer Dial and Chat Review require Stream Deck +.
 
+AI assisted with the layout of the Marketplace images.
+
 ## Price
 
 Free
