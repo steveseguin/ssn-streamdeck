@@ -3,7 +3,7 @@ import { loadCommandKeyImage } from "../api/command-icons.js";
 import {
 	buildSsnCommandPayload,
 	extractSourceFromCommandResult,
-	getCommandDefinition,
+	findCommandDefinition,
 	getCommandKeyTitle,
 	isCommandSupported,
 	isSourceTargetedChat,
@@ -17,65 +17,84 @@ import { recordPluginError, ssnClient } from "../services.js";
 
 @action({ UUID: "ninja.socialstream.streamdeck.command" })
 export class SsnCommandAction extends SingletonAction<SsnCommandSettings> {
-	private readonly commerceKeys = new Map<string, { action: KeyAction<SsnCommandSettings>; settings: SsnCommandSettings }>();
-    private commerceTimer?: NodeJS.Timeout;
-    private commerceFlight?: Promise<boolean>;
-    private trackCommerce(actionContext: KeyAction<SsnCommandSettings>, settings: SsnCommandSettings): void {
-        if (settings.command === "getCommerceState") this.commerceKeys.set(actionContext.id, { action: actionContext, settings });
-        else this.commerceKeys.delete(actionContext.id);
-        if (this.commerceKeys.size && !this.commerceTimer) {
-            this.commerceTimer = setInterval(() => void this.pollCommerce(), 5000); this.commerceTimer.unref();
-            void this.pollCommerce();
-        } else if (!this.commerceKeys.size && this.commerceTimer) { clearInterval(this.commerceTimer); this.commerceTimer = undefined; }
-    }
-    private pollCommerce(): Promise<boolean> {
-        if (this.commerceFlight) return this.commerceFlight;
-        if (!this.commerceKeys.size) return Promise.resolve(false);
-        this.commerceFlight = this.fetchCommerce().finally(() => { this.commerceFlight = undefined; });
-        return this.commerceFlight;
-    }
-    private async fetchCommerce(): Promise<boolean> {
-        try {
-            const result = await ssnClient.sendCommand({ action: "getCommerceState" }, { awaitResponse: true }) as { payload?: { commerce?: { mode: string; selected?: { name: string } | null; remainingSeconds?: number | null } } };
-            const state = result?.payload?.commerce;
-            if (!state) throw new Error("Product state unavailable");
-            const label = translate("commerce.mode." + state.mode, state.mode);
-            const detail = state.mode === "hidden" ? state.remainingSeconds ? state.remainingSeconds + "s" : "" : state.selected?.name || "";
-            for (const key of this.commerceKeys.values()) await key.action.setTitle(label.slice(0, 11) + (detail ? "\n" + detail.slice(0, 11) : ""));
-            return true;
-        } catch (_) {
-            for (const key of this.commerceKeys.values()) await key.action.setTitle(translate("commerce.unavailable", "State\nunavailable"));
-            return false;
-        }
-    }
-    private readonly confirmations = new Map<string, { command: string; timer: NodeJS.Timeout }>();
+	private readonly commerceKeys = new Map<string, KeyAction<SsnCommandSettings>>();
+	private commerceTimer?: NodeJS.Timeout;
+	private commerceFlight?: Promise<boolean>;
+	private readonly confirmations = new Map<string, { command: string; timer: NodeJS.Timeout }>();
 	private readonly resultTimers = new Map<string, NodeJS.Timeout>();
 	private readonly feedbackTokens = new Map<string, object>();
 
-	override async onWillAppear(ev: WillAppearEvent<SsnCommandSettings>): Promise<void> {
-		if (ev.action.isKey()) {
-			await this.render(ev.action, ev.payload.settings, this.beginFeedback(ev.action.id));
-            this.trackCommerce(ev.action, ev.payload.settings);
+	private trackCommerce(actionContext: KeyAction<SsnCommandSettings>): void {
+		this.commerceKeys.set(actionContext.id, actionContext);
+		if (this.commerceTimer) return;
+		this.commerceTimer = setInterval(() => void this.pollCommerce(), 5000);
+		this.commerceTimer.unref();
+		void this.pollCommerce();
+	}
+
+	private untrackCommerce(contextId: string): void {
+		this.commerceKeys.delete(contextId);
+		if (!this.commerceKeys.size && this.commerceTimer) {
+			clearInterval(this.commerceTimer);
+			this.commerceTimer = undefined;
 		}
+	}
+
+	private pollCommerce(): Promise<boolean> {
+		if (this.commerceFlight) return this.commerceFlight;
+		if (!this.commerceKeys.size) return Promise.resolve(false);
+		this.commerceFlight = this.fetchCommerce().finally(() => { this.commerceFlight = undefined; });
+		return this.commerceFlight;
+	}
+
+	private async fetchCommerce(): Promise<boolean> {
+		try {
+			const result = await ssnClient.sendCommand({ action: "getCommerceState" }, { awaitResponse: true }) as { payload?: { commerce?: { mode: string; selected?: { name: string } | null; remainingSeconds?: number | null } } };
+			const state = result?.payload?.commerce;
+			if (!state) throw new Error("Product state unavailable");
+			const label = translate("commerce.mode." + state.mode, state.mode);
+			const detail = state.mode === "hidden" ? state.remainingSeconds ? state.remainingSeconds + "s" : "" : state.selected?.name || "";
+			for (const key of this.commerceKeys.values()) await key.setTitle(label.slice(0, 11) + (detail ? "\n" + detail.slice(0, 11) : ""));
+			return true;
+		} catch (_) {
+			for (const key of this.commerceKeys.values()) await key.setTitle(translate("commerce.unavailable", "State\nunavailable"));
+			return false;
+		}
+	}
+
+	override async onWillAppear(ev: WillAppearEvent<SsnCommandSettings>): Promise<void> {
+		if (ev.action.isKey()) await this.renderSettings(ev.action, ev.payload.settings);
 	}
 
 	override async onDidReceiveSettings(ev: DidReceiveSettingsEvent<SsnCommandSettings>): Promise<void> {
 		this.clearConfirmation(ev.action.id);
-		if (ev.action.isKey()) {
-			await this.render(ev.action, ev.payload.settings, this.beginFeedback(ev.action.id));
-            this.trackCommerce(ev.action, ev.payload.settings);
-		}
+		if (ev.action.isKey()) await this.renderSettings(ev.action, ev.payload.settings);
+	}
+
+	private async renderSettings(actionContext: KeyAction<SsnCommandSettings>, settings: SsnCommandSettings): Promise<void> {
+		const token = this.beginFeedback(actionContext.id);
+		const showCommerce = settings.command === "getCommerceState";
+		if (!showCommerce) this.untrackCommerce(actionContext.id);
+		await this.render(actionContext, settings, token);
+		if (showCommerce && this.feedbackTokens.get(actionContext.id) === token) this.trackCommerce(actionContext);
 	}
 
 	override async onKeyDown(ev: KeyDownEvent<SsnCommandSettings>): Promise<void> {
 		const settings = normalizeSsnCommandSettings(ev.payload.settings);
-		const definition = getCommandDefinition(settings.command);
-        if (definition.id === "getCommerceState") {
-            if (!this.commerceKeys.has(ev.action.id)) this.trackCommerce(ev.action, settings);
-            const ok = await this.pollCommerce();
-            if (this.commerceKeys.has(ev.action.id)) { if (ok) await ev.action.showOk(); else await ev.action.showAlert(); }
-            return;
-        }
+		const definition = findCommandDefinition(settings.command);
+		if (!definition) {
+			recordPluginError("preset-command", "Unknown preset. Update the plugin or choose another command.");
+			await ev.action.showAlert();
+			return;
+		}
+		if (definition.id === "getCommerceState") {
+			if (!this.commerceKeys.has(ev.action.id)) this.trackCommerce(ev.action);
+			const ok = await this.pollCommerce();
+			if (!this.commerceKeys.has(ev.action.id)) return;
+			if (ok) await ev.action.showOk();
+			else await ev.action.showAlert();
+			return;
+		}
 		const token = this.beginFeedback(ev.action.id);
 		let summary: string | null = null;
 		if (definition.id === "creditsReset" && ev.payload.isInMultiAction !== true && await this.armOrConfirm(ev.action, settings, token)) {
@@ -126,8 +145,7 @@ export class SsnCommandAction extends SingletonAction<SsnCommandSettings> {
 	}
 
 	override onWillDisappear(ev: WillDisappearEvent<SsnCommandSettings>): void {
-		this.commerceKeys.delete(ev.action.id);
-        if (!this.commerceKeys.size && this.commerceTimer) { clearInterval(this.commerceTimer); this.commerceTimer = undefined; }
+		this.untrackCommerce(ev.action.id);
 		this.feedbackTokens.delete(ev.action.id);
 		this.clearConfirmation(ev.action.id);
 		this.clearResult(ev.action.id);
@@ -174,12 +192,12 @@ export class SsnCommandAction extends SingletonAction<SsnCommandSettings> {
 
 	private async render(actionContext: KeyAction<SsnCommandSettings>, rawSettings: SsnCommandSettings | undefined, token: object): Promise<void> {
 		const settings = normalizeSsnCommandSettings(rawSettings);
-		const definition = getCommandDefinition(settings.command);
-		const fallbackTitle = getCommandKeyTitle(definition);
-		const image = await loadCommandKeyImage(definition.icon);
+		const definition = findCommandDefinition(settings.command);
+		const title = definition ? translate(`deviceCommand_${definition.id}`, getCommandKeyTitle(definition)) : "?";
+		const image = await loadCommandKeyImage(definition?.icon);
 		if (this.feedbackTokens.get(actionContext.id) !== token) return;
 		await actionContext.setImage(image);
 		if (this.feedbackTokens.get(actionContext.id) !== token) return;
-		await actionContext.setTitle(settings.title || translate(`deviceCommand_${definition.id}`, fallbackTitle));
+		await actionContext.setTitle(settings.title || title);
 	}
 }

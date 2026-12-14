@@ -588,16 +588,16 @@ Expected event:
 
 ### Poll
 
-- `loadpoll`:
+Use `getpollpresets` to find a saved poll's ID, then pass it to `loadpoll`.
 
 ```json
-{ "action": "loadpoll", "value": { "question": "Pick one", "options": ["A", "B"] }, "apiid": "SESSION_ID" }
+{ "action": "loadpoll", "value": { "pollId": 1234567890 }, "apiid": "SESSION_ID" }
 ```
 
 - `setpollsettings`:
 
 ```json
-{ "action": "setpollsettings", "value": { "duration": 30, "mode": "single" }, "apiid": "SESSION_ID" }
+{ "action": "setpollsettings", "value": { "pollTimer": "30", "pollTimerState": true }, "apiid": "SESSION_ID" }
 ```
 
 - `getpollpresets`:
@@ -609,7 +609,7 @@ Expected event:
 - `createpoll`:
 
 ```json
-{ "action": "createpoll", "value": "{...pollDefinition...}", "apiid": "SESSION_ID" }
+{ "action": "createpoll", "value": { "settings": { "pollType": "multiple", "pollQuestion": "Pick one", "multipleChoiceOptions": "A\nB" } }, "apiid": "SESSION_ID" }
 ```
 
 - `resetpoll`:

@@ -191,8 +191,15 @@ const COMMAND_KEY_TITLES: Record<string, string> = {
 	updateSettings: "App\nSet Config"
 };
 
+export function findCommandDefinition(command: string | undefined): CommandDefinition | undefined {
+	const id = command || "nextInQueue";
+	return COMMANDS.find(definition => definition.id === id);
+}
+
 export function getCommandDefinition(command: string | undefined): CommandDefinition {
-	return COMMANDS.find(definition => definition.id === command) || COMMANDS[0];
+	const definition = findCommandDefinition(command);
+	if (!definition) throw new Error("Unknown Stream Deck preset");
+	return definition;
 }
 
 export function getCommandKeyTitle(command: string | CommandDefinition): string {
@@ -201,10 +208,11 @@ export function getCommandKeyTitle(command: string | CommandDefinition): string 
 }
 
 export function isCommandSupported(command: string | CommandDefinition, capabilities: StreamDeckCapabilities | null): boolean {
+	const definition = typeof command === "string" ? findCommandDefinition(command) : command;
+	if (!definition) return false;
 	if (!capabilities) {
 		return true;
 	}
-	const definition = typeof command === "string" ? getCommandDefinition(command) : command;
 	if (definition.scope === "ssn") {
 		const actions = capabilities.ssn && typeof capabilities.ssn.actions === "object" && !Array.isArray(capabilities.ssn.actions)
 			? capabilities.ssn.actions
@@ -235,7 +243,10 @@ export function buildSsnCommandPayload(settings: SsnCommandSettings): SsnCommand
 	} else if (typeof target !== "undefined") {
 		payload.target = target;
 	}
-	if (typeof value !== "undefined") {
+	if (definition.id === "loadpoll" && value !== undefined && (value === null || typeof value !== "object")) {
+		// The manual field accepts a bare ID. Keep leading zeros in string IDs.
+		payload.value = { pollId: input.trim() };
+	} else if (typeof value !== "undefined") {
 		payload.value = value;
 	}
 	return payload;

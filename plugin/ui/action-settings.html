@@ -144,11 +144,6 @@
 			color: var(--muted);
 			font-size: 12px;
 		}
-		.quick-start {
-			margin-top: 9px;
-			color: var(--muted);
-			font-size: 12px;
-		}
 		.row {
 			display: grid;
 			grid-template-columns: 1fr 1fr;
@@ -199,6 +194,7 @@
 		}
 		.help-links {
 			display: flex;
+			flex-wrap: wrap;
 			gap: 14px;
 			margin-top: 9px;
 		}
@@ -213,7 +209,10 @@
 		input, select, textarea { border-color: #718099; }
 		input:focus, select:focus, textarea:focus, button:focus, summary:focus, a:focus { outline: 2px solid #9dcaff; outline-offset: 2px; }
 		button:disabled { opacity: .55; cursor: default; }
-		#refreshSources, #editSourceValue { margin-top: 8px; }
+		.status, .hint, #commerceState, .capability { overflow-wrap: anywhere; }
+		#refreshSources, #editSourceValue, #refreshPollPresets, #editPollValue,
+		#refreshWorkflows, #refreshCommerce, #commerceState:not(:empty) { margin-top: 8px; }
+		.hint:empty { margin-top: 0; }
 		.key-preview { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; }
 		.key-face { position: relative; flex: 0 0 108px; width: 108px; height: 108px; background: #181e28; border-radius: 8px; overflow: hidden; }
 		.key-face img { width: 100%; height: 100%; }
@@ -244,11 +243,11 @@
 				<div class="hint" data-i18n="pi.setup.transportHint">Use peer-to-peer normally. Choose WebSocket only when the matching Social Stream WebSocket mode is enabled.</div>
 
 				<label for="sessionId" data-i18n="pi.setup.sessionLabel">Session ID or overlay URL</label>
-				<input id="sessionId" type="password" autocomplete="off" placeholder="Paste session ID or dock.html?session=... URL" data-i18n-placeholder="pi.setup.sessionPlaceholder">
+				<input id="sessionId" type="password" autocomplete="off" placeholder="Paste ID or URL" data-i18n-placeholder="pi.setup.sessionPlaceholder">
 				<div class="hint" data-i18n="pi.setup.sessionHint">Copy your session ID from Stream Deck Setup in the desktop app or Settings in the Chrome extension. Full dock/overlay URLs also work.</div>
 
 				<label for="password" data-i18n="pi.setup.password">Password (optional)</label>
-				<input id="password" type="password" autocomplete="off" placeholder="Leave blank unless your Social Stream link uses a password" data-i18n-placeholder="pi.setup.passwordPlaceholder">
+				<input id="password" type="password" autocomplete="off" placeholder="Leave blank if unused" data-i18n-placeholder="pi.setup.passwordPlaceholder">
 				<div class="hint" data-i18n="pi.setup.passwordHint">A password is imported automatically when you paste a full Social Stream link.</div>
 
 				<div class="actions">
@@ -287,8 +286,6 @@
 
 				<div id="capabilityText" class="capability" data-i18n="pi.capabilities.unavailable">Desktop app source controls are unavailable until capabilities are received.</div>
 			</section>
-
-			<div class="quick-start" data-i18n="pi.setup.quickStart">Desktop app: Stream Deck Setup. Chrome extension: Settings. Copy the session ID, paste it here, and test once.</div>
 		</div>
 	</details>
 
@@ -310,13 +307,13 @@
 		</div>
 		<button id="editSourceValue" class="secondary hidden" type="button" aria-expanded="false" aria-controls="value valueLabel" data-i18n="pi.source.editValue">Edit ID or JSON</button>
 
-        <div id="pollControls" class="hidden">
-            <label for="pollPreset">Saved poll</label>
-            <select id="pollPreset"></select>
-            <button id="refreshPollPresets" class="secondary" type="button">Refresh presets</button>
-            <div id="pollPresetStatus" class="hint" role="status" aria-live="polite"></div>
-            <button id="editPollValue" class="secondary" type="button" aria-expanded="false" aria-controls="value valueLabel" data-i18n="pi.source.editValue">Edit ID or JSON</button>
-        </div>
+		<div id="pollControls" class="hidden">
+			<label for="pollPreset" data-i18n="pi.poll.saved">Saved poll</label>
+			<select id="pollPreset"></select>
+			<button id="refreshPollPresets" class="secondary" type="button" data-i18n="pi.poll.refresh">Refresh presets</button>
+			<div id="pollPresetStatus" class="hint" role="status" aria-live="polite"></div>
+			<button id="editPollValue" class="secondary" type="button" aria-expanded="false" aria-controls="value valueLabel" data-i18n="pi.source.editValue">Edit ID or JSON</button>
+		</div>
         <div id="workflowControls" class="hidden">
             <label for="workflowTrigger" data-i18n="pi.workflow.choose">Saved, enabled workflow</label>
             <select id="workflowTrigger"></select>
@@ -415,6 +412,7 @@
 		let manualSourceValue = false;
 		let currentState = "missing-session";
 		let globalSettingsLoaded = false;
+		let statusTimer = null;
 		let setupDetailsInitialized = false;
 		let currentLocale = "en";
 		let localizedStrings = {};
@@ -710,6 +708,10 @@
 			byId("capabilityText").textContent = t("pi.capabilities.pending", "Desktop app source controls will appear here after Social Stream Ninja advertises them.");
 		}
 
+		function unavailableLabel(value) {
+			return t("pi.common.unavailable", "{value} (unavailable)", { value });
+		}
+
 		function renderCommandOptions() {
 			const select = byId("command");
 			const selected = actionSettings.command || select.value || "nextInQueue";
@@ -732,9 +734,7 @@
 			if (!selectedIsAvailable && selected) {
 				const item = document.createElement("option");
 				item.value = selected;
-				const unavailableValues = {};
-				unavailableValues.value = selected;
-				item.textContent = t("pi.common.unavailable", "{value} (unavailable)", unavailableValues);
+				item.textContent = unavailableLabel(selected);
 				item.disabled = true;
 				select.appendChild(item);
 			}
@@ -768,32 +768,54 @@
             select.value = selected;
             if (commerceResult) byId("commerceState").textContent = t("commerce.mode." + commerceResult.mode, commerceResult.mode) + (commerceResult.selected ? ': ' + commerceResult.selected.name : '') + (commerceResult.remainingSeconds != null ? ' (' + commerceResult.remainingSeconds + 's)' : '');
         }
-        var availablePollPresets = [];
-        var pollPresetsLoaded = false;
-        var manualPollValue = false;
-        function requestPollPresets() {
-            if (!/^(loadpoll|getpollpresets)$/.test(byId("command").value)) return;
-            byId("pollPresetStatus").textContent = "Loading presets...";
-            send({ event: "sendToPlugin", action: actionUuid, context: propertyInspectorContext, payload: { type: "requestPollPresets" } });
-        }
-        function renderPollPresets() {
-            var select = byId("pollPreset"), selected = "";
-            try { selected = String(JSON.parse(byId("value").value).pollId || ""); } catch (_) {}
-            select.innerHTML = "";
-            var first = document.createElement("option"); first.value = ""; first.textContent = "Choose a preset"; select.appendChild(first);
-            var found = !selected;
-            availablePollPresets.forEach(function (preset) {
-                var option = document.createElement("option");
-                option.value = String(preset.id); option.textContent = preset.name + " (" + preset.id + ")";
-                select.appendChild(option);
-                if (option.value === selected) found = true;
-            });
-            if (!found) {
-                var missing = document.createElement("option"); missing.value = selected; missing.textContent = "Saved preset unavailable (" + selected + ")"; select.appendChild(missing);
-            }
-            select.value = selected;
-            byId("pollPresetStatus").textContent = !pollPresetsLoaded ? "" : !found ? "Saved preset unavailable. Refresh presets or choose another." : !availablePollPresets.length ? "No saved presets. Save a poll in SSN, then refresh." : "";
-        }
+		let availablePollPresets = [];
+		let pollPresetStatus = "";
+		let manualPollValue = false;
+
+		function requestPollPresets() {
+			if (!/^(loadpoll|getpollpresets)$/.test(byId("command").value)) return;
+			pollPresetStatus = t("pi.poll.loading", "Loading presets...");
+			byId("pollPresetStatus").textContent = pollPresetStatus;
+			send({ event: "sendToPlugin", action: actionUuid, context: propertyInspectorContext, payload: { type: "requestPollPresets" } });
+		}
+
+		function savedPollId() {
+			const raw = byId("value").value.trim();
+			if (!raw.startsWith("{")) return raw;
+			try {
+				const id = JSON.parse(raw).pollId;
+				return id == null ? "" : String(id).trim();
+			} catch (_) {
+				return "";
+			}
+		}
+
+		function renderPollPresets() {
+			const select = byId("pollPreset");
+			const selected = savedPollId();
+			select.innerHTML = "";
+			const first = document.createElement("option");
+			first.value = "";
+			first.textContent = t("pi.poll.choose", "Choose a preset");
+			first.disabled = !!selected;
+			select.appendChild(first);
+			let found = !selected;
+			for (const preset of availablePollPresets) {
+				const option = document.createElement("option");
+				option.value = String(preset.id);
+				option.textContent = preset.name + " (" + preset.id + ")";
+				select.appendChild(option);
+				if (option.value === selected) found = true;
+			}
+			if (!found) {
+				const missing = document.createElement("option");
+				missing.value = selected;
+				missing.textContent = unavailableLabel(selected);
+				select.appendChild(missing);
+			}
+			select.value = selected;
+			byId("pollPresetStatus").textContent = pollPresetStatus || (found ? "" : t("pi.poll.missing", "Refresh presets or choose another poll."));
+		}
         var availableWorkflows = [];
         function requestWorkflows() {
             if (byId("command").value !== "triggerWorkflow" || !capabilities || !capabilities.ssn || !capabilities.ssn.actions || !capabilities.ssn.actions.getWorkflowTriggers) return;
@@ -808,7 +830,7 @@
             var select = byId("workflowTrigger"), selected = savedWorkflowValue();
             select.innerHTML = "";
             var first = document.createElement("option"); first.value = "";
-            first.textContent = t("pi.workflow.manual", "Choose a workflow, or enter its trigger below"); select.appendChild(first);
+            first.textContent = t("pi.workflow.manual", "Choose workflow or type trigger"); select.appendChild(first);
             availableWorkflows.forEach(function (item) {
                 var option = document.createElement("option");
                 option.value = JSON.stringify({ flowId: item.flowId, trigger: item.trigger });
@@ -836,7 +858,8 @@
             if (commerce) renderCommerce();
 			const isSsapp = option && option.scope === "ssapp";
 			const sourceControl = !!(option && option.sourceValue);
-			const supportsSourceSelection = sourceControl || !!(option && (option.value === "sendChat" || option.value === "sendEncodedChat") && ssappAvailable());
+			const chatCommand = option && (option.value === "sendChat" || option.value === "sendEncodedChat");
+			const supportsSourceSelection = sourceControl || !!(chatCommand && (ssappAvailable() || actionSettings.sourceId));
 			const valueLabel = option && option.valueLabel;
 			const hasValue = !!(option && (valueLabel || Object.prototype.hasOwnProperty.call(option, "defaultValue")));
 			const requiresResponse = !!(option && option.defaultAwaitResponse === true);
@@ -912,8 +935,14 @@
 
 		function updateSourceValue() {
 			const option = selectedCommandOption();
-			if (!option || !option.sourceValue) { saveActionSettings(); return; }
 			const selected = byId("sourceId").value;
+			if (!option) return;
+			if (option.value === "sendChat" || option.value === "sendEncodedChat") {
+				actionSettings.sourceId = selected;
+				saveActionSettings();
+				return;
+			}
+			if (!option.sourceValue) return;
 			if (!selected) { manualSourceValue = true; renderCommandFields(); return; }
 			const value = sourceValue();
 			value.sourceId = selected;
@@ -924,9 +953,9 @@
 
 		function renderKeyPreview() {
 			const option = selectedCommandOption();
-			if (!option) return;
-			byId("keyPreviewImage").src = "../imgs/commands/" + option.icon + ".png";
-			byId("keyPreviewTitle").textContent = byId("commandTitle").value.trim() || t("deviceCommand_" + option.value, option.keyTitle || option.label);
+			const title = option ? t("deviceCommand_" + option.value, option.keyTitle || option.label) : "?";
+			byId("keyPreviewImage").src = option ? "../imgs/commands/" + option.icon + ".png" : "../imgs/command.png";
+			byId("keyPreviewTitle").textContent = byId("commandTitle").value.trim() || title;
 		}
 
 		function renderSourceOptions() {
@@ -963,6 +992,17 @@
 				: !sources.length ? t("pi.source.empty", "No sources received. Connect to SSApp, then refresh.") : "");
 		}
 
+		function customFieldText(value) {
+			if (value === undefined) return "";
+			return typeof value === "string" ? value : JSON.stringify(value);
+		}
+
+		function customFieldValue(id, previous) {
+			const text = byId(id).value.trim();
+			// Preserve typed values from imported profiles when editing another field.
+			return previous !== undefined && text === customFieldText(previous) ? previous : text;
+		}
+
 		function renderActionSettings() {
 			byId("commandSettings").classList.toggle("hidden", actionUuid !== "ninja.socialstream.streamdeck.command");
 			byId("customSettings").classList.toggle("hidden", actionUuid !== "ninja.socialstream.streamdeck.custom-command");
@@ -981,8 +1021,8 @@
 			}
 			if (actionUuid === "ninja.socialstream.streamdeck.custom-command") {
 				byId("customAction").value = actionSettings.action || "nextInQueue";
-				byId("customTarget").value = actionSettings.target || "";
-				byId("customValue").value = actionSettings.value || "";
+				byId("customTarget").value = customFieldText(actionSettings.target);
+				byId("customValue").value = customFieldText(actionSettings.value);
 				byId("customTitle").value = actionSettings.title || "";
 				byId("customAwaitResponse").checked = actionSettings.awaitResponse === true;
 			}
@@ -1030,7 +1070,8 @@
 			};
 			send({ event: "setGlobalSettings", context: propertyInspectorContext, payload: globalSettings });
 			renderSetupSteps();
-			if (suppressStatusRequest !== true) setTimeout(requestStatus, 250);
+			clearTimeout(statusTimer);
+			if (suppressStatusRequest !== true) statusTimer = setTimeout(requestStatus, 250);
 		}
 
 		function normalizeSessionInput() {
@@ -1092,11 +1133,10 @@
 		function saveActionSettings() {
 			if (actionUuid === "ninja.socialstream.streamdeck.command") {
 				const option = selectedCommandOption();
-				const isChat = option && (option.value === "sendChat" || option.value === "sendEncodedChat");
 				actionSettings = {
 					command: byId("command").value,
 					target: byId("target").value.trim(),
-					sourceId: isChat ? byId("sourceId").value : actionSettings.sourceId || "",
+					sourceId: actionSettings.sourceId || "",
 					value: byId("value").value.trim(),
 					title: byId("commandTitle").value.trim(),
 					awaitResponse: !!(option && option.defaultAwaitResponse === true) || byId("commandAwaitResponse").checked
@@ -1104,8 +1144,8 @@
 			} else if (actionUuid === "ninja.socialstream.streamdeck.custom-command") {
 				actionSettings = {
 					action: byId("customAction").value.trim() || "nextInQueue",
-					target: byId("customTarget").value.trim(),
-					value: byId("customValue").value.trim(),
+					target: customFieldValue("customTarget", actionSettings.target),
+					value: customFieldValue("customValue", actionSettings.value),
 					title: byId("customTitle").value.trim(),
 					awaitResponse: byId("customAwaitResponse").checked
 				};
@@ -1141,31 +1181,40 @@
 			saveActionSettings();
 		}
 
+		function updateCapabilities(next, refresh) {
+			capabilities = next || null;
+			if (!ssappAvailable()) {
+				availableSources = [];
+				sourceError = "";
+			}
+			renderActionSettings();
+			if (!refresh) return;
+			if (ssappAvailable()) requestSources();
+			requestCommerce();
+			requestWorkflows();
+			requestPollPresets();
+		}
+
 		function handlePluginMessage(payload) {
 			if (payload.type === "status") {
 				diagnostics = payload.diagnostics || diagnostics;
 				renderDiagnostics();
 				if (Object.prototype.hasOwnProperty.call(payload, "capabilities")) {
-					capabilities = payload.capabilities || null;
-					renderActionSettings();
+					updateCapabilities(payload.capabilities, payload.ok === true);
 				}
 				currentState = payload.state || currentState;
-				updateStatus(payload.ok === true ? "ok" : payload.state === "missing-session" ? "warn" : "error", localizedStatus(payload.message || "Status updated."));
-				if (payload.ok === true && ssappAvailable()) requestSources();
-                if (payload.ok === true) { requestCommerce(); requestWorkflows(); requestPollPresets(); }
+				const pending = currentState === "missing-session" || currentState === "connecting";
+				updateStatus(payload.ok === true ? "ok" : pending ? "warn" : "error", localizedStatus(payload.message || "Status updated."));
 			} else if (payload.type === "capabilities") {
-				capabilities = payload.capabilities || null;
-				renderActionSettings();
-				requestWorkflows();
-				requestPollPresets();
-				if (ssappAvailable()) requestSources();
+				updateCapabilities(payload.capabilities, !!payload.capabilities);
 			} else if (payload.type === "pollPresets") {
-                var result = payload.result;
-                var presets = result && result.ok === true ? result.payload : result;
-                availablePollPresets = Array.isArray(presets) ? presets : [];
-                pollPresetsLoaded = !payload.error && Array.isArray(presets);
-                renderPollPresets();
-                if (!pollPresetsLoaded) byId("pollPresetStatus").textContent = payload.error || "Poll presets unavailable. Check the SSN connection and refresh.";
+				const result = payload.result;
+				const presets = result && result.ok === true ? result.payload : result;
+				availablePollPresets = Array.isArray(presets) ? presets : [];
+				pollPresetStatus = payload.error || (!Array.isArray(presets)
+					? t("pi.poll.error", "Check the SSN connection and refresh presets.")
+					: !presets.length ? t("pi.poll.empty", "Save a poll in SSN, then refresh presets.") : "");
+				renderPollPresets();
 			} else if (payload.type === "workflows") {
                 availableWorkflows = payload.result && payload.result.payload && Array.isArray(payload.result.payload.triggers) ? payload.result.payload.triggers : [];
                 renderWorkflows();
@@ -1277,7 +1326,7 @@
             if (byId("command").value !== "loadpoll") return;
             var selected = availablePollPresets.find(function (preset) { return String(preset.id) === byId("pollPreset").value; });
             if (!selected) return;
-            byId("value").value = JSON.stringify({ pollId: selected.id }); saveActionSettings(); renderPollPresets();
+            byId("value").value = JSON.stringify({ pollId: selected.id }); saveActionSettings();
         });
         byId("refreshWorkflows").onclick = requestWorkflows;
         byId("command").addEventListener("change", requestWorkflows);

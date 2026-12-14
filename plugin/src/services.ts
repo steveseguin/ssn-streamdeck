@@ -18,6 +18,8 @@ export async function initializeServices(): Promise<void> {
 	ssnClient.onState(state => {
 		serviceLogger.info(`Connection state: ${state}`);
 		sessionStore.setConnectionState(state);
+		// Capabilities have their own event. A state update only refreshes the status and diagnostics.
+		void sendInspectorStatus(undefined, false);
 	});
 	ssnClient.onMessage(message => {
 		sessionStore.setLastMessage(message);
@@ -136,14 +138,14 @@ async function testConnection(): Promise<void> {
 	}
 }
 
-async function sendInspectorStatus(message?: string): Promise<void> {
+async function sendInspectorStatus(message?: string, includeCapabilities = true): Promise<void> {
 	const state = sessionStore.getConnectionState();
 	await streamDeck.ui.sendToPropertyInspector({
 		type: "status",
 		ok: state === "connected",
 		state,
 		message: message || statusMessage(state),
-		capabilities: ssnClient.getCapabilities(),
+		...(includeCapabilities ? { capabilities: ssnClient.getCapabilities() } : {}),
 		diagnostics: diagnosticSummary(state)
 	});
 }
