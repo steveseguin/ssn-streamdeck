@@ -63,6 +63,12 @@ export function recordPluginError(scope: string, error: unknown): void {
 		message,
 		timestamp: new Date().toISOString()
 	});
+	if (streamDeck.ui.action) {
+		void streamDeck.ui.sendToPropertyInspector({
+			type: "diagnostics",
+			diagnostics: diagnosticSummary(sessionStore.getConnectionState())
+		});
+	}
 }
 
 function registerPropertyInspectorMessages(): void {

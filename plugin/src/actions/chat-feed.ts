@@ -152,12 +152,17 @@ export class ChatFeedAction extends SingletonAction<ChatFeedSettings> {
 		this.offsets.set(actionContext.id, offset);
 		const entry = entries[offset];
 		const chat = normalizeChat(entry);
+		const websocket = ssnClient.transportMode === "websocket";
+		const setup = this.connectionState === "missing-session";
 		this.displayedEntries.set(actionContext.id, chat ? entry : null);
 		await actionContext.setFeedback({
 			title: settings?.title || translate("deviceChatTitle", "Chat Review"),
-			platform: chat ? chat.platform : translate("deviceChatChannel", "CHAT"),
-			name: chat ? chat.name : translate("deviceChatWaiting", "Waiting for chat"),
-			message: chat ? chat.message : translate("deviceChatEnableRelay", "Keep Social Stream Ninja running and connected."),
+			platform: chat ? chat.platform : websocket ? translate("deviceChatChannel", "CH 4") : "P2P",
+			name: chat ? chat.name : setup ? translate("deviceTimerSetupRequired", "SETUP NEEDED") : translate("deviceChatWaiting", "Waiting for chat"),
+			message: chat ? chat.message
+				: setup ? translate("deviceTimerSetupHint", "Add Setup key + session ID")
+				: websocket ? translate("deviceChatEnableRelay", "Enable chat relay in SSN.")
+				: translate("deviceChatKeepOpen", "Keep SSN and the dock open."),
 			hint: chat
 				? translate("deviceChatHint", "{position}/{count}  TURN browse  PRESS pin", { position: offset + 1, count: entries.length })
 				: translate("deviceChatBrowseHint", "TURN browse"),

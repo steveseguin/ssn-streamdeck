@@ -43,8 +43,10 @@ export class TimerDialAction extends SingletonAction<TimerDialSettings> {
 		});
 		const timer = setInterval(() => {
 			this.ticks += 1;
-			if (this.ticks % 5 === 0) void this.refreshState();
-			else void this.renderVisible();
+			// Keep a running clock ticking while the periodic state request is in flight.
+			const refresh = this.ticks % 5 === 0;
+			if (!refresh || this.state?.running) void this.renderVisible();
+			if (refresh) void this.refreshState();
 		}, 1000);
 		timer.unref();
 	}

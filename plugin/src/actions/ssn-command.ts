@@ -20,7 +20,7 @@ import { recordPluginError, ssnClient } from "../services.js";
 export class SsnCommandAction extends SingletonAction<SsnCommandSettings> {
 	private readonly commerceKeys = new Map<string, KeyAction<SsnCommandSettings>>();
 	private commerceTimer?: NodeJS.Timeout;
-	private commerceFlight?: Promise<boolean>;
+	private commerceFlight?: Promise<Error | null>;
 	private readonly confirmations = new Map<string, { command: string; timer: NodeJS.Timeout }>();
 	private readonly resultTimers = new Map<string, NodeJS.Timeout>();
 	private readonly feedbackTokens = new Map<string, object>();
@@ -41,14 +41,14 @@ export class SsnCommandAction extends SingletonAction<SsnCommandSettings> {
 		}
 	}
 
-	private pollCommerce(): Promise<boolean> {
+	private pollCommerce(): Promise<Error | null> {
 		if (this.commerceFlight) return this.commerceFlight;
-		if (!this.commerceKeys.size) return Promise.resolve(false);
+		if (!this.commerceKeys.size) return Promise.resolve(null);
 		this.commerceFlight = this.fetchCommerce().finally(() => { this.commerceFlight = undefined; });
 		return this.commerceFlight;
 	}
 
-	private async fetchCommerce(): Promise<boolean> {
+	private async fetchCommerce(): Promise<Error | null> {
 		try {
 			const result = await ssnClient.sendCommand({ action: "getCommerceState" }, { awaitResponse: true }) as { payload?: { commerce?: { mode: string; selected?: { name: string } | null; remainingSeconds?: number | null } } };
 			const state = result?.payload?.commerce;
@@ -57,10 +57,10 @@ export class SsnCommandAction extends SingletonAction<SsnCommandSettings> {
 			const detail = state.mode === "hidden" ? state.remainingSeconds ? state.remainingSeconds + "s" : "" : state.selected?.name || "";
 			const title = [formatDeviceLine(label), formatDeviceLine(detail)].filter(Boolean).join("\n");
 			for (const key of this.commerceKeys.values()) await key.setTitle(title);
-			return true;
-		} catch (_) {
+			return null;
+		} catch (error) {
 			for (const key of this.commerceKeys.values()) await key.setTitle(translate("commerceUnavailable", "State\nunavailable"));
-			return false;
+			return error instanceof Error ? error : new Error("Product state unavailable");
 		}
 	}
 
@@ -91,10 +91,14 @@ export class SsnCommandAction extends SingletonAction<SsnCommandSettings> {
 		}
 		if (definition.id === "getCommerceState") {
 			if (!this.commerceKeys.has(ev.action.id)) this.trackCommerce(ev.action);
-			const ok = await this.pollCommerce();
+			const error = await this.pollCommerce();
 			if (!this.commerceKeys.has(ev.action.id)) return;
-			if (ok) await ev.action.showOk();
-			else await ev.action.showAlert();
+			if (error) {
+				recordPluginError("preset-command.getCommerceState", error);
+				await ev.action.showAlert();
+			} else {
+				await ev.action.showOk();
+			}
 			return;
 		}
 		const token = this.beginFeedback(ev.action.id);
