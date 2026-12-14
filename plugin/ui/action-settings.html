@@ -149,12 +149,66 @@
 			grid-template-columns: 1fr 1fr;
 			gap: 8px;
 		}
-		.actions {
+		.field-row {
 			display: grid;
-			grid-template-columns: 1fr 1fr;
+			grid-template-columns: minmax(0, 1fr) 36px;
 			gap: 8px;
-			margin-top: 10px;
 		}
+		.field-row > input, .field-row > select { min-width: 0; }
+		.icon-button {
+			display: grid;
+			place-items: center;
+			padding: 0;
+			font-size: 0;
+			position: relative;
+		}
+		button.icon-button:hover { border-color: var(--accent); color: var(--text); }
+		.icon-button::before {
+			content: "";
+			width: 19px;
+			height: 19px;
+			background: currentColor;
+			mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M2 12Q12 -3 22 12Q12 27 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
+		}
+		input[type="text"] + .icon-button::after {
+			content: "";
+			position: absolute;
+			width: 21px;
+			height: 2px;
+			background: currentColor;
+			transform: rotate(45deg);
+			box-shadow: 0 -2px #303744;
+		}
+		#testConnection { margin-top: 10px; }
+		#toggleCommandSearch::before {
+			mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E");
+		}
+		#toggleCommandSearch[aria-expanded="true"]::before {
+			mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m5 5 14 14M5 19 19 5'/%3E%3C/svg%3E");
+		}
+		#commandResults {
+			margin-top: 7px;
+			max-height: 180px;
+			overflow-y: auto;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			background: var(--field);
+		}
+		#commandResults button {
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			padding: 5px 8px;
+			text-align: left;
+			font-weight: 500;
+			background: transparent;
+			border: 0;
+			outline-offset: -2px;
+		}
+		#commandResults button:hover, #commandResults button:focus { background: var(--panel-strong); }
+		#commandPicker:has(#commandSearch:focus:not(:placeholder-shown)) #commandResults:not(:hover) button:first-child { background: var(--panel-strong); }
+		#commandResults img { width: 26px; height: 26px; }
+		#commandResults p { padding: 8px; color: var(--muted); }
 		.checkline {
 			display: flex;
 			align-items: center;
@@ -243,17 +297,20 @@
 				<div class="hint" data-i18n="pi.setup.transportHint">Use peer-to-peer normally. Choose WebSocket only when the matching Social Stream WebSocket mode is enabled.</div>
 
 				<label for="sessionId" data-i18n="pi.setup.sessionLabel">Session ID or overlay URL</label>
-				<input id="sessionId" type="password" autocomplete="off" placeholder="Paste ID or URL" data-i18n-placeholder="pi.setup.sessionPlaceholder">
+				<div class="field-row">
+					<input id="sessionId" type="password" autocomplete="off" placeholder="Paste ID or URL" data-i18n-placeholder="pi.setup.sessionPlaceholder">
+					<button id="showSession" class="secondary icon-button" type="button" aria-controls="sessionId" data-i18n="pi.setup.showId">Show ID</button>
+				</div>
 				<div class="hint" data-i18n="pi.setup.sessionHint">Copy your session ID from Stream Deck Setup in the desktop app or Settings in the Chrome extension. Full dock/overlay URLs also work.</div>
 
 				<label for="password" data-i18n="pi.setup.password">Password (optional)</label>
-				<input id="password" type="password" autocomplete="off" placeholder="Leave blank if unused" data-i18n-placeholder="pi.setup.passwordPlaceholder">
+				<div class="field-row">
+					<input id="password" type="password" autocomplete="off" placeholder="Leave blank if unused" data-i18n-placeholder="pi.setup.passwordPlaceholder">
+					<button id="showPassword" class="secondary icon-button" type="button" aria-controls="password" data-i18n="pi.setup.showPassword">Show password</button>
+				</div>
 				<div class="hint" data-i18n="pi.setup.passwordHint">A password is imported automatically when you paste a full Social Stream link.</div>
 
-				<div class="actions">
-					<button id="testConnection" type="button" data-i18n="pi.setup.test">Test Connection</button>
-					<button id="showSession" class="secondary" type="button" aria-controls="sessionId password" data-i18n="pi.setup.showId">Show ID</button>
-				</div>
+				<button id="testConnection" type="button" data-i18n="pi.setup.test">Test Connection</button>
 
 				<details>
 					<summary data-i18n="pi.setup.advanced">Advanced connection settings</summary>
@@ -291,8 +348,15 @@
 
 	<section id="commandSettings" class="panel hidden">
 		<h2 data-i18n="pi.preset.heading">Preset Command</h2>
-		<label for="command" data-i18n="pi.preset.command">Command</label>
-		<select id="command"></select>
+		<div id="commandPicker">
+			<label id="commandLabel" for="command" data-i18n="pi.preset.command">Command</label>
+			<div class="field-row">
+				<select id="command"></select>
+				<input id="commandSearch" type="search" hidden autocomplete="off" spellcheck="false" aria-controls="commandResults" placeholder="Find a command" data-i18n-placeholder="pi.preset.search">
+				<button id="toggleCommandSearch" class="secondary icon-button" type="button" aria-expanded="false" aria-controls="commandSearch commandResults" data-i18n="pi.preset.search">Find a command</button>
+			</div>
+			<div id="commandResults" hidden></div>
+		</div>
 
 		<label id="targetLabel" for="target" data-i18n="pi.common.target">Target</label>
 		<input id="target" type="text" placeholder="Optional" data-i18n-placeholder="pi.common.optional">
@@ -436,6 +500,7 @@
 			document.querySelectorAll("[data-i18n]").forEach(element => {
 				const key = element.getAttribute("data-i18n");
 				element.textContent = t(key, element.textContent);
+				if (element.classList.contains("icon-button")) element.title = element.textContent;
 			});
 			document.querySelectorAll("[data-i18n-placeholder]").forEach(element => {
 				const key = element.getAttribute("data-i18n-placeholder");
@@ -726,6 +791,8 @@
 					const item = document.createElement("option");
 					item.value = option.value;
 					item.textContent = t("command." + option.value, option.label);
+					item.setAttribute("data-search", searchText([item.textContent, option.label, option.value].join(" ")));
+					item.setAttribute("data-icon", option.icon);
 					optgroup.appendChild(item);
 					if (option.value === selected) selectedIsAvailable = true;
 				});
@@ -739,6 +806,68 @@
 				select.appendChild(item);
 			}
 			select.value = selectedIsAvailable || selected ? selected : "nextInQueue";
+			if (byId("commandSearch").hidden === false) renderCommandResults();
+		}
+
+		function searchText(text) {
+			return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+		}
+
+		function renderCommandResults() {
+			const results = byId("commandResults");
+			const query = searchText(byId("commandSearch").value).trim();
+			const words = query.split(/\s+/);
+			const focused = results.contains(document.activeElement) ? document.activeElement.value : "";
+			results.textContent = "";
+			for (const option of byId("command").options) {
+				if (option.disabled || !words.every(word => option.dataset.search.includes(word))) continue;
+				const button = document.createElement("button");
+				button.type = "button";
+				button.value = option.value;
+				button.tabIndex = -1;
+				const icon = document.createElement("img");
+				icon.src = "../imgs/commands/" + option.dataset.icon + ".png";
+				icon.alt = "";
+				button.append(icon, option.textContent);
+				if (query === searchText(option.value) || query === searchText(option.textContent)) results.prepend(button);
+				else results.appendChild(button);
+			}
+			if (results.childElementCount) {
+				results.firstElementChild.tabIndex = 0;
+			} else {
+				const empty = document.createElement("p");
+				empty.setAttribute("role", "status");
+				empty.textContent = t("pi.preset.noMatches", "No matching commands");
+				results.appendChild(empty);
+			}
+			results.scrollTop = 0;
+			if (focused) {
+				const match = Array.from(results.children).find(item => item.value === focused);
+				(match || byId("commandSearch")).focus();
+			}
+		}
+
+		function showCommandSearch(open) {
+			const search = byId("commandSearch");
+			const toggle = byId("toggleCommandSearch");
+			const select = byId("command");
+			select.hidden = open;
+			search.hidden = byId("commandResults").hidden = !open;
+			byId("commandLabel").htmlFor = open ? search.id : select.id;
+			toggle.setAttribute("aria-expanded", String(open));
+			toggle.title = toggle.textContent = open ? t("pi.preset.closeSearch", "Close search") : t("pi.preset.search", "Find a command");
+			search.value = "";
+			if (open) renderCommandResults();
+			else byId("commandResults").textContent = "";
+			(open ? search : select).focus();
+		}
+
+		function chooseCommand(value) {
+			const select = byId("command");
+			showCommandSearch(false);
+			if (select.value === value) return;
+			select.value = value;
+			select.dispatchEvent(new Event("change"));
 		}
 
 		function selectedCommandOption() {
@@ -1315,6 +1444,30 @@
 			byId(id).addEventListener("input", saveActionSettings);
 		});
 		byId("command").addEventListener("change", handleCommandChange);
+		byId("toggleCommandSearch").onclick = () => showCommandSearch(byId("commandSearch").hidden);
+		byId("commandSearch").addEventListener("input", renderCommandResults);
+		byId("commandResults").onclick = function(event) {
+			const button = event.target.closest("button");
+			if (button) chooseCommand(button.value);
+		};
+		byId("commandPicker").addEventListener("keydown", function(event) {
+			const search = byId("commandSearch");
+			if (search.hidden || event.isComposing) return;
+			const first = byId("commandResults").querySelector("button");
+			const current = event.target;
+			if (event.key === "Escape") {
+				showCommandSearch(false);
+			} else if (current === search && event.key === "Enter") {
+				if (first && search.value.trim()) chooseCommand(first.value);
+			} else if (event.key === "ArrowDown" && first) {
+				(current === search ? first : current.nextElementSibling || current).focus();
+			} else if (event.key === "ArrowUp" && current.parentElement === byId("commandResults")) {
+				(current.previousElementSibling || search).focus();
+			} else {
+				return;
+			}
+			event.preventDefault();
+		});
 		byId("sourceId").addEventListener("change", updateSourceValue);
 		byId("sourceState").addEventListener("change", updateSourceValue);
 		byId("editSourceValue").onclick = function () { manualSourceValue = !manualSourceValue; renderCommandFields(); };
@@ -1343,14 +1496,19 @@
 			saveGlobalSettings(true);
 			send({ event: "sendToPlugin", action: actionUuid, context: propertyInspectorContext, payload: { type: "testConnection" } });
 		};
-		byId("showSession").onclick = function() {
-			const input = byId("sessionId");
-			input.type = input.type === "password" ? "text" : "password";
-			byId("password").type = input.type;
-			byId("showSession").textContent = input.type === "password"
-				? t("pi.setup.showId", "Show ID")
-				: t("pi.setup.hideId", "Hide ID");
-		};
+		function bindReveal(buttonId, inputId, name, fallback) {
+			const button = byId(buttonId);
+			const input = byId(inputId);
+			button.onclick = function() {
+				const reveal = input.type === "password";
+				input.type = reveal ? "text" : "password";
+				button.title = button.textContent = reveal
+					? t("pi.setup.hide" + name, "Hide " + fallback)
+					: t("pi.setup.show" + name, "Show " + fallback);
+			};
+		}
+		bindReveal("showSession", "sessionId", "Id", "ID");
+		bindReveal("showPassword", "password", "Password", "password");
 		byId("copyDiagnostics").onclick = function() {
 			const field = byId("diagnosticsText");
 			field.select();
