@@ -2,13 +2,17 @@ import { formatDuration, parseTimerState } from "./timer-state.js";
 
 export type QueryResultKind = "queue" | "timer" | "polls" | "sources" | "source" | "giveaway" | "workflows";
 
-export function summarizeQueryResult(kind: QueryResultKind | undefined, result: unknown): string | null {
+export function summarizeQueryResult(
+	kind: QueryResultKind | undefined,
+	result: unknown,
+	statusLabel: (status: string) => string = status => status.toUpperCase()
+): string | null {
 	const payload = isRecord(result) && result.ok === true && "payload" in result ? result.payload : result;
-    if (kind === "giveaway") {
-        const state = isRecord(payload) && isRecord(payload.giveaway) ? payload.giveaway : null;
-        if (!state || typeof state.count !== "number") return null;
-        return `${state.open ? "OPEN" : "CLOSED"}\n${state.count}`;
-    }
+	if (kind === "giveaway") {
+		const state = isRecord(payload) && isRecord(payload.giveaway) ? payload.giveaway : null;
+		if (!state || typeof state.count !== "number") return null;
+		return `${statusLabel(state.open ? "open" : "closed")}\n${state.count}`;
+	}
 	if (kind === "timer") {
 		const state = parseTimerState(result);
 		return state ? formatDuration(state.displayMs) : null;
@@ -16,7 +20,7 @@ export function summarizeQueryResult(kind: QueryResultKind | undefined, result: 
 	if (kind === "source") {
 		const source = isRecord(payload) && isRecord(payload.source) ? payload.source : null;
 		return source && typeof source.status === "string" && ["active", "inactive", "activating", "error"].includes(source.status)
-			? source.status.toUpperCase() : null;
+			? statusLabel(source.status) : null;
 	}
 	let count: unknown;
 	if (kind === "workflows") count = isRecord(payload) && Array.isArray(payload.triggers) ? payload.triggers.length : undefined;

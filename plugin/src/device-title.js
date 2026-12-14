@@ -1,5 +1,10 @@
 const MAX_LINE_PIXELS = 64;
 
+export function formatDeviceLine(value) {
+	const text = String(value || "").replace(/\s+/g, " ").trim();
+	return splitLongToken(text)[0].trimEnd();
+}
+
 export function formatDeviceTitle(value) {
 	const text = String(value || "").replace(/\s+/g, " ").trim();
 	if (!text) return "SSN\nCommand";

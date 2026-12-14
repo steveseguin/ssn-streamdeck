@@ -184,7 +184,7 @@
 			mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E");
 		}
 		#toggleCommandSearch[aria-expanded="true"]::before {
-			mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m5 5 14 14M5 19 19 5'/%3E%3C/svg%3E");
+			mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12H4m7-7-7 7 7 7'/%3E%3C/svg%3E");
 		}
 		#commandResults {
 			margin-top: 7px;
@@ -693,7 +693,7 @@
 			websocket.onmessage = function(event) {
 				const message = JSON.parse(event.data);
 				if (message.event === "didReceiveGlobalSettings") {
-					globalSettings = message.payload && message.payload.settings ? message.payload.settings : {};
+					applyGlobalSettings(message.payload && message.payload.settings ? message.payload.settings : {});
 					globalSettingsLoaded = true;
 					renderGlobalSettings();
 				} else if (message.event === "didReceiveSettings") {
@@ -806,14 +806,14 @@
 				select.appendChild(item);
 			}
 			select.value = selectedIsAvailable || selected ? selected : "nextInQueue";
-			if (byId("commandSearch").hidden === false) renderCommandResults();
+			if (byId("commandSearch").hidden === false) renderCommandResults(byId("commandResults").scrollTop);
 		}
 
 		function searchText(text) {
 			return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 		}
 
-		function renderCommandResults() {
+		function renderCommandResults(scrollTop = 0) {
 			const results = byId("commandResults");
 			const query = searchText(byId("commandSearch").value).trim();
 			const words = query.split(/\s+/);
@@ -840,7 +840,7 @@
 				empty.textContent = t("pi.preset.noMatches", "No matching commands");
 				results.appendChild(empty);
 			}
-			results.scrollTop = 0;
+			results.scrollTop = scrollTop;
 			if (focused) {
 				const match = Array.from(results.children).find(item => item.value === focused);
 				(match || byId("commandSearch")).focus();
@@ -880,7 +880,8 @@
 			return typeof option.defaultValue === "string" ? option.defaultValue : JSON.stringify(option.defaultValue);
 		}
 
-		var commerceResult = null;
+		let commerceResult = null;
+		let commerceError = "";
         function requestCommerce() {
             if (!byId("command").value.match(/^(commerce|getCommerceState)/)) return;
             send({ event: "sendToPlugin", action: actionUuid, context: propertyInspectorContext, payload: { type: "requestCommerce" } });
@@ -895,7 +896,9 @@
             });
             if (!found) { var missing = document.createElement("option"); missing.value = selected; missing.textContent = t("pi.commerce.missing", "Saved selection unavailable") + ': ' + selected; select.appendChild(missing); }
             select.value = selected;
-            if (commerceResult) byId("commerceState").textContent = t("commerce.mode." + commerceResult.mode, commerceResult.mode) + (commerceResult.selected ? ': ' + commerceResult.selected.name : '') + (commerceResult.remainingSeconds != null ? ' (' + commerceResult.remainingSeconds + 's)' : '');
+			byId("commerceState").textContent = commerceResult
+				? t("commerceMode_" + commerceResult.mode, commerceResult.mode) + (commerceResult.selected ? ": " + commerceResult.selected.name : "") + (commerceResult.remainingSeconds != null ? " (" + commerceResult.remainingSeconds + "s)" : "")
+				: commerceError;
         }
 		let availablePollPresets = [];
 		let pollPresetStatus = "";
@@ -945,7 +948,8 @@
 			select.value = selected;
 			byId("pollPresetStatus").textContent = pollPresetStatus || (found ? "" : t("pi.poll.missing", "Refresh presets or choose another poll."));
 		}
-        var availableWorkflows = [];
+		let availableWorkflows = [];
+		let workflowError = "";
         function requestWorkflows() {
             if (byId("command").value !== "triggerWorkflow" || !capabilities || !capabilities.ssn || !capabilities.ssn.actions || !capabilities.ssn.actions.getWorkflowTriggers) return;
             send({ event: "sendToPlugin", action: actionUuid, context: propertyInspectorContext, payload: { type: "requestWorkflows" } });
@@ -967,9 +971,9 @@
                 select.appendChild(option);
                 if (selected.trigger === item.trigger && selected.flowId === item.flowId) option.selected = true;
             });
-            byId("workflowStatus").textContent = selected.trigger && selected.flowId && !availableWorkflows.some(function (item) { return item.trigger === selected.trigger && item.flowId === selected.flowId; })
+            byId("workflowStatus").textContent = workflowError || (selected.trigger && selected.flowId && !availableWorkflows.some(function (item) { return item.trigger === selected.trigger && item.flowId === selected.flowId; })
                 ? t("pi.workflow.missing", "Saved workflow is not currently available. Its value is preserved; save/enable the flow and refresh.")
-                : !availableWorkflows.length ? t("pi.workflow.empty", "No enabled workflow triggers received yet. Save/enable a flow, then refresh.") : "";
+                : !availableWorkflows.length ? t("pi.workflow.empty", "No enabled workflow triggers received yet. Save/enable a flow, then refresh.") : "");
         }
 		function renderCommandFields() {
 			const option = selectedCommandOption();
@@ -1185,9 +1189,21 @@
 			// Connection status at the top is the onboarding progress indicator.
 		}
 
+		function applyGlobalSettings(settings) {
+			if (globalSettingsLoaded && globalSettings.sessionId !== settings.sessionId) {
+				availablePollPresets = [];
+				availableWorkflows = [];
+				commerceResult = null;
+				pollPresetStatus = workflowError = commerceError = "";
+				updateCapabilities(null, false);
+			}
+			globalSettings = settings;
+		}
+
 		function saveGlobalSettings(suppressStatusRequest) {
 			const sessionId = normalizeSessionInput();
-			globalSettings = {
+			applyGlobalSettings({
+				...globalSettings,
 				sessionId: sessionId,
 				password: byId("password").value.trim(),
 				transport: byId("transport").value === "websocket" ? "websocket" : "p2p",
@@ -1196,7 +1212,7 @@
 				outChannel: Number(byId("outChannel").value || 1),
 				useTls: byId("useTls").checked,
 				httpFallback: byId("httpFallback").checked
-			};
+			});
 			send({ event: "setGlobalSettings", context: propertyInspectorContext, payload: globalSettings });
 			renderSetupSteps();
 			clearTimeout(statusTimer);
@@ -1311,12 +1327,21 @@
 		}
 
 		function updateCapabilities(next, refresh) {
+			const wasAvailable = commandOptions.map(commandOptionAvailable);
 			capabilities = next || null;
 			if (!ssappAvailable()) {
 				availableSources = [];
 				sourceError = "";
 			}
-			renderActionSettings();
+			// A background capability refresh must not replace edits with trimmed or default values.
+			renderCapabilities();
+			if (actionUuid === "ninja.socialstream.streamdeck.command") {
+				// Replacing a result between mouse down and mouse up cancels the click.
+				if (commandOptions.some((option, index) => commandOptionAvailable(option) !== wasAvailable[index])) {
+					renderCommandOptions();
+				}
+				renderCommandFields();
+			}
 			if (!refresh) return;
 			if (ssappAvailable()) requestSources();
 			requestCommerce();
@@ -1345,14 +1370,15 @@
 					: !presets.length ? t("pi.poll.empty", "Save a poll in SSN, then refresh presets.") : "");
 				renderPollPresets();
 			} else if (payload.type === "workflows") {
-                availableWorkflows = payload.result && payload.result.payload && Array.isArray(payload.result.payload.triggers) ? payload.result.payload.triggers : [];
-                renderWorkflows();
-                if (payload.error) byId("workflowStatus").textContent = payload.error;
+				const triggers = payload.result && payload.result.payload && payload.result.payload.triggers;
+				availableWorkflows = Array.isArray(triggers) ? triggers : [];
+				workflowError = payload.error || "";
+				renderWorkflows();
 			} else if (payload.type === "commerce") {
-                commerceResult = payload.result && payload.result.payload && payload.result.payload.commerce || null;
-                if (payload.error) byId("commerceState").textContent = payload.error;
-                else renderCommerce();
-            } else if (payload.type === "sources") {
+				commerceResult = payload.result && payload.result.payload && payload.result.payload.commerce || null;
+				commerceError = payload.error || (commerceResult ? "" : t("commerceUnavailable", "State unavailable"));
+				renderCommerce();
+			} else if (payload.type === "sources") {
 				availableSources = Array.isArray(payload.sources) ? payload.sources : [];
 				sourceError = payload.error || "";
 				renderSourceOptions();
@@ -1445,7 +1471,7 @@
 		});
 		byId("command").addEventListener("change", handleCommandChange);
 		byId("toggleCommandSearch").onclick = () => showCommandSearch(byId("commandSearch").hidden);
-		byId("commandSearch").addEventListener("input", renderCommandResults);
+		byId("commandSearch").addEventListener("input", () => renderCommandResults());
 		byId("commandResults").onclick = function(event) {
 			const button = event.target.closest("button");
 			if (button) chooseCommand(button.value);

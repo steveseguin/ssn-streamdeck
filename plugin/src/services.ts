@@ -4,7 +4,7 @@ import { ChatFeedClient } from "./api/chat-feed-client.js";
 import { extractSourcesFromCommandResult } from "./api/command-registry.js";
 import { SsnClient } from "./api/ssn-client.js";
 import { normalizeGlobalSettings } from "./api/settings.js";
-import type { ConnectionStateName, GlobalSettings } from "./api/types.js";
+import type { ConnectionStateName, GlobalSettings, SsnCommandPayload } from "./api/types.js";
 import { SessionStore } from "./state/session-store.js";
 
 export const ssnClient = new SsnClient();
@@ -74,49 +74,43 @@ function registerPropertyInspectorMessages(): void {
 		if (payload.type === "requestStatus") {
 			await sendInspectorStatus();
 		} else if (payload.type === "requestPollPresets") {
-            try {
-                const result = await ssnClient.sendCommand({ action: "getpollpresets" }, { awaitResponse: true });
-                await streamDeck.ui.sendToPropertyInspector({ type: "pollPresets", result: result as JsonValue });
-            } catch (error) {
-                await streamDeck.ui.sendToPropertyInspector({ type: "pollPresets", error: error instanceof Error ? error.message : "Poll presets unavailable." });
-            }
+			await sendInspectorList(ev.action.id, "pollPresets", { action: "getpollpresets" }, "Poll presets unavailable.");
 		} else if (payload.type === "requestWorkflows") {
-            try {
-                const result = await ssnClient.sendCommand({ action: "getWorkflowTriggers" }, { awaitResponse: true });
-                await streamDeck.ui.sendToPropertyInspector({ type: "workflows", result: result as JsonValue });
-            } catch (error) {
-                await streamDeck.ui.sendToPropertyInspector({ type: "workflows", error: error instanceof Error ? error.message : "Workflows unavailable." });
-            }
+			await sendInspectorList(ev.action.id, "workflows", { action: "getWorkflowTriggers" }, "Workflows unavailable.");
 		} else if (payload.type === "requestCommerce") {
-            try {
-                const result = await ssnClient.sendCommand({ action: "getCommerceState" }, { awaitResponse: true });
-                await streamDeck.ui.sendToPropertyInspector({ type: "commerce", result: result as import("@elgato/utils").JsonValue });
-            } catch (error) {
-                await streamDeck.ui.sendToPropertyInspector({ type: "commerce", error: error instanceof Error ? error.message : "Product state unavailable." });
-            }
-        } else if (payload.type === "requestSources") {
-			await sendInspectorSources();
+			await sendInspectorList(ev.action.id, "commerce", { action: "getCommerceState" }, "Product state unavailable.");
+		} else if (payload.type === "requestSources") {
+			await sendInspectorList(ev.action.id, "sources", { action: "getSources", target: "ssapp" }, "Unable to load desktop app sources.");
 		} else if (payload.type === "testConnection") {
 			await testConnection();
 		}
 	});
 }
 
-async function sendInspectorSources(): Promise<void> {
+type InspectorList = "pollPresets" | "workflows" | "commerce" | "sources";
+const inspectorRequests = new Map<InspectorList, Promise<unknown>>();
+
+async function sendInspectorList(context: string, type: InspectorList, command: SsnCommandPayload, fallback: string): Promise<void> {
+	const session = sessionStore.getSessionRevision();
+	const request = ssnClient.sendCommand(command, { awaitResponse: true });
+	inspectorRequests.set(type, request);
+	let reply: JsonObject;
 	try {
-		const result = await ssnClient.sendCommand({ action: "getSources", target: "ssapp" }, { awaitResponse: true });
-		await streamDeck.ui.sendToPropertyInspector({
-			type: "sources",
-			sources: extractSourcesFromCommandResult(result)
-		});
+		const result = await request;
+		reply = type === "sources"
+			? { type, sources: extractSourcesFromCommandResult(result) }
+			: { type, result: result as JsonValue };
 	} catch (error) {
-		recordPluginError("property-inspector.sources", error);
-		await streamDeck.ui.sendToPropertyInspector({
-			type: "sources",
-			sources: [],
-			error: error instanceof Error ? error.message : "Unable to load desktop app sources."
-		});
+		reply = { type, error: error instanceof Error ? error.message : fallback };
+		if (type === "sources") reply.sources = [];
 	}
+	// The SDK sends to whichever key is selected when the reply is sent.
+	if (inspectorRequests.get(type) !== request) return;
+	inspectorRequests.delete(type);
+	if (session !== sessionStore.getSessionRevision()) return;
+	if (type === "sources" && reply.error) recordPluginError("property-inspector.sources", reply.error);
+	if (streamDeck.ui.action?.id !== context) return;
+	await streamDeck.ui.sendToPropertyInspector(reply);
 }
 
 async function testConnection(): Promise<void> {

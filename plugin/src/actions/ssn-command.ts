@@ -12,6 +12,7 @@ import {
 import { normalizeSsnCommandSettings } from "../api/settings.js";
 import { summarizeQueryResult } from "../api/query-result.js";
 import type { SsnCommandSettings } from "../api/types.js";
+import { formatDeviceLine } from "../device-title.js";
 import { translate } from "../i18n.js";
 import { recordPluginError, ssnClient } from "../services.js";
 
@@ -52,12 +53,13 @@ export class SsnCommandAction extends SingletonAction<SsnCommandSettings> {
 			const result = await ssnClient.sendCommand({ action: "getCommerceState" }, { awaitResponse: true }) as { payload?: { commerce?: { mode: string; selected?: { name: string } | null; remainingSeconds?: number | null } } };
 			const state = result?.payload?.commerce;
 			if (!state) throw new Error("Product state unavailable");
-			const label = translate("commerce.mode." + state.mode, state.mode);
+			const label = translate("commerceMode_" + state.mode, state.mode);
 			const detail = state.mode === "hidden" ? state.remainingSeconds ? state.remainingSeconds + "s" : "" : state.selected?.name || "";
-			for (const key of this.commerceKeys.values()) await key.setTitle(label.slice(0, 11) + (detail ? "\n" + detail.slice(0, 11) : ""));
+			const title = [formatDeviceLine(label), formatDeviceLine(detail)].filter(Boolean).join("\n");
+			for (const key of this.commerceKeys.values()) await key.setTitle(title);
 			return true;
 		} catch (_) {
-			for (const key of this.commerceKeys.values()) await key.setTitle(translate("commerce.unavailable", "State\nunavailable"));
+			for (const key of this.commerceKeys.values()) await key.setTitle(translate("commerceUnavailable", "State\nunavailable"));
 			return false;
 		}
 	}
@@ -120,7 +122,7 @@ export class SsnCommandAction extends SingletonAction<SsnCommandSettings> {
 			const result = await ssnClient.sendCommand(payload, {
 				awaitResponse: settings.awaitResponse === true || definition.defaultAwaitResponse === true
 			});
-			summary = summarizeQueryResult(definition.resultKind, result);
+			summary = summarizeQueryResult(definition.resultKind, result, status => translate(`deviceStatus_${status}`, status.toUpperCase()));
 			if (this.feedbackTokens.get(ev.action.id) !== token) return;
 			await ev.action.showOk();
 		} catch (error) {
