@@ -8,7 +8,7 @@
 	"scripts": {
 		"assets": "node scripts/generate-png-assets.mjs && node scripts/generate-command-icons.mjs --sheet=../docs/images/command-icons.png && node scripts/generate-profiles.mjs && node scripts/generate-guide.mjs",
 		"build": "npm run assets && node scripts/clean-build.mjs && tsc -p tsconfig.build.json --noEmit && node scripts/build-plugin.mjs && node scripts/copy-assets.mjs",
-		"build:release": "npm run prepare:p2p-runtime && npm run build",
+		"build:release": "npm run prepare:p2p-runtime && npm run build -- --release",
 		"check": "tsc -p tsconfig.json --noEmit",
 		"test": "vitest run",
 		"test:p2p:live": "node scripts/run-p2p-live-tests.mjs",

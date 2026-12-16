@@ -88,7 +88,10 @@ for (const packageName of runtimePackages) {
 }
 
 const nativeScope = join(process.cwd(), "node_modules", "@node-datachannel");
-for (const packageName of await readdir(nativeScope)) {
+const nativePackages = process.argv.includes("--release")
+	? (await import("./release-targets.mjs")).targets
+	: await readdir(nativeScope);
+for (const packageName of nativePackages) {
 	await copyRuntimePackage(`@node-datachannel/${packageName}`);
 }
 

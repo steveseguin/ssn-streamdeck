@@ -1,0 +1,188 @@
+name: Build and sign Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      verify_run:
+        description: 'Optional previous signing run ID. Leave empty to build and sign.'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ inputs.verify_run && github.run_id || 'windows-signing' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: inputs.verify_run == '' && github.repository == 'steveseguin/ssn-streamdeck' && github.ref == 'refs/heads/main' && github.actor == 'steveseguin'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      digest: ${{ steps.review.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+          package-manager-cache: false
+      - name: Package the four supported native runtimes with the Elgato CLI
+        shell: pwsh
+        working-directory: plugin
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { throw 'Install failed' }
+          npm run build:release
+          if ($LASTEXITCODE) { throw 'Release build failed' }
+          $root = 'ninja.socialstream.streamdeck.sdPlugin'
+          npx --yes @elgato/cli@1.9.0 pack $root --output release --force --no-update-check
+          if ($LASTEXITCODE) { throw 'Elgato packaging failed' }
+          Copy-Item release/ninja.socialstream.streamdeck.streamDeckPlugin "$env:RUNNER_TEMP/input.zip"
+      - name: Record exact signing input
+        id: review
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash "$env:RUNNER_TEMP/input.zip").Hash
+          "digest=$hash" >> $env:GITHUB_OUTPUT
+          "Review commit $env:GITHUB_SHA and input.zip SHA-256 $hash before approving signing." >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signing-input
+          path: ${{ runner.temp }}/input.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
+
+  sign:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 40
+    environment: windows-signing
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signing-input
+          path: ${{ runner.temp }}
+      - name: Verify approved input
+        shell: pwsh
+        env:
+          EXPECTED: ${{ needs.build.outputs.digest }}
+        run: |
+          if ((Get-FileHash "$env:RUNNER_TEMP/input.zip").Hash -cne $env:EXPECTED) { throw 'Signing input changed' }
+          Expand-Archive "$env:RUNNER_TEMP/input.zip" extracted
+          $root = 'extracted/ninja.socialstream.streamdeck.sdPlugin/node_modules/@node-datachannel'
+          $pins = @{
+            'win32-x64-msvc' = '0e42570b87cd1d657f619640b179c96268683b6b0f213b1ccffb91f5e7bf1f63'
+            'win32-arm64-msvc' = 'cbcb3a1f20cbbe3f4ca7240976d21a3e03486c4e16c5c50aad861e46492a2c4a'
+          }
+          $expected = @($pins.Keys) + @('darwin-arm64','darwin-x64')
+          if (Compare-Object $expected (Get-ChildItem $root -Directory).Name) { throw 'Unexpected platform set' }
+          if (@(Get-ChildItem extracted -Recurse -Filter *.node -File).Count -ne 4) { throw 'Unexpected native module count' }
+          foreach ($target in $pins.Keys) {
+            if ((Get-FileHash "$root/$target/node_datachannel.node").Hash -ne $pins[$target]) {
+              throw "Review the native module before signing $target"
+            }
+          }
+      - uses: steveseguin/desktop-studio-mixer/.github/actions/windows-signing@36e8c862566de2345bfc3932cd85f486183bb085
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign only the two pinned node-datachannel 0.33.7 binaries
+        shell: pwsh
+        run: |
+          $base = 'ninja.socialstream.streamdeck.sdPlugin/node_modules/@node-datachannel'
+          $zip = [IO.Compression.ZipFile]::Open("$env:RUNNER_TEMP/input.zip", 'Update')
+          try {
+            foreach ($arch in 'x64','arm64') {
+              $entry = "$base/win32-$arch-msvc/node_datachannel.node"
+              $file = (Get-Item "extracted/$entry").FullName
+              & $env:WINDOWS_SIGNER $file
+              $zip.GetEntry($entry).Delete()
+              [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file, $entry) | Out-Null
+            }
+          } finally { $zip.Dispose() }
+          $out = 'ninja.socialstream.streamdeck.streamDeckPlugin'
+          Copy-Item "$env:RUNNER_TEMP/input.zip" $out
+          "$((Get-FileHash $out).Hash.ToLowerInvariant())  $out" | Set-Content SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-windows
+          path: |
+            ninja.socialstream.streamdeck.streamDeckPlugin
+            SHA256SUMS.txt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  verify:
+    needs: sign
+    if: >-
+      always() && !cancelled() && github.repository == 'steveseguin/ssn-streamdeck' &&
+      github.ref == 'refs/heads/main' && github.actor == 'steveseguin' &&
+      (needs.sign.result == 'success' || (inputs.verify_run != '' && needs.sign.result == 'skipped'))
+    permissions:
+      actions: read
+      contents: read
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require a signing run from this repository and branch
+        if: inputs.verify_run != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.verify_run }}
+        run: |
+          if ($env:RUN_ID -notmatch '^[1-9][0-9]{0,18}$') { throw 'Invalid run ID' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN_ID" | ConvertFrom-Json
+          if ($LASTEXITCODE -or $run.path -ne '.github/workflows/windows-sign.yml' -or $run.event -ne 'workflow_dispatch' -or
+              $run.head_branch -ne 'main' -or $run.actor.login -ne 'steveseguin' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY) {
+            throw 'Only owner-initiated Windows signing runs on main can be verified'
+          }
+          "Rechecking signed downloads from commit $($run.head_sha) in run $env:RUN_ID" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-windows
+          path: signed
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.verify_run || github.run_id }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+          package-manager-cache: false
+      - name: Verify the final plugin and exercise bundled actions
+        shell: pwsh
+        run: |
+          $name = 'ninja.socialstream.streamdeck.streamDeckPlugin'
+          if ((Get-Content signed/SHA256SUMS.txt) -ne "$((Get-FileHash "signed/$name").Hash)  $name") { throw 'Archive digest mismatch' }
+          Copy-Item "signed/$name" "$env:RUNNER_TEMP/plugin.zip"
+          Set-Location plugin
+          npm ci
+          if ($LASTEXITCODE) { throw 'Install failed' }
+          Expand-Archive "$env:RUNNER_TEMP/plugin.zip" . -Force
+          $root = 'ninja.socialstream.streamdeck.sdPlugin'
+          foreach ($arch in 'x64','arm64') {
+            $module = "$root/node_modules/@node-datachannel/win32-$arch-msvc/node_datachannel.node"
+            $sig = Get-AuthenticodeSignature $module
+            if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate -or $sig.SignerCertificate.GetNameInfo('SimpleName', $false) -cne 'Steve Seguin') { throw "Invalid $arch module" }
+          }
+          node -e "require('./ninja.socialstream.streamdeck.sdPlugin/node_modules/@node-datachannel/win32-x64-msvc/node_datachannel.node')"
+          if ($LASTEXITCODE) { throw 'Native runtime could not load' }
+          npx --yes @elgato/cli@1.9.0 validate $root --no-update-check
+          if ($LASTEXITCODE) { throw 'Invalid plugin' }
+          npm run test:runtime

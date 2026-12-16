@@ -57,6 +57,7 @@ jobs:
               run: npx --yes @elgato/cli@1.9.0 validate ninja.socialstream.streamdeck.sdPlugin --no-update-check
 
     release:
+        if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip release]')
         needs: verify
         runs-on: ubuntu-latest
 
