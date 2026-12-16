@@ -59,4 +59,13 @@ npm run build
 
 The bundle is written to `plugin/ninja.socialstream.streamdeck.sdPlugin/`. Use `npm run build:release` to include both Windows and macOS P2P runtimes. See the [remote-control API reference](docs/remote-control-api.md) for command details.
 
+## Prepare a signed release
+
+Pushes to `main` run checks on Linux, Windows and macOS. Releases require an explicit review.
+
+1. Once the checks pass, run [Build and sign Windows](https://github.com/steveseguin/ssn-streamdeck/actions/workflows/windows-sign.yml) with a new `build_number`. It becomes the fourth component of the plugin version. A blank build number creates a development package.
+2. Review the commit and packaged version before approving signing. Wait for both native verification jobs to pass.
+3. Run [Prepare signed Windows release](https://github.com/steveseguin/ssn-streamdeck/actions/workflows/windows-release.yml) with the signing run ID. Leave the draft ID blank for a rehearsal. Review the package and checksum hashes.
+4. To attach that package to an existing unpublished draft, set its target to the exact signed commit. Run the same workflow with the numeric draft ID and matching tag, such as `v0.2.6.27`. Approve the separate upload request. Existing downloads cannot be replaced. Verify the draft in Stream Deck before publishing manually.
+
 Licensed under [GPL-3.0](LICENSE).
