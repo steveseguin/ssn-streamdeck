@@ -3,6 +3,11 @@ name: Build and sign Windows
 on:
   workflow_dispatch:
     inputs:
+      build_number:
+        description: 'Optional fourth version component for a numbered release. Leave empty for a development candidate.'
+        type: string
+        required: false
+        default: ''
       verify_run:
         description: 'Optional previous signing run ID. Leave empty to build and sign.'
         type: string
@@ -31,6 +36,12 @@ jobs:
         with:
           node-version: '20'
           package-manager-cache: false
+      - name: Apply the requested release number to the build copy
+        if: inputs.build_number != ''
+        working-directory: plugin
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: node scripts/stamp-signed-build.mjs
       - name: Package the four supported native runtimes with the Elgato CLI
         shell: pwsh
         working-directory: plugin
@@ -40,6 +51,8 @@ jobs:
           npm run build:release
           if ($LASTEXITCODE) { throw 'Release build failed' }
           $root = 'ninja.socialstream.streamdeck.sdPlugin'
+          $version = (Get-Content "$root/manifest.json" -Raw | ConvertFrom-Json).Version
+          "Packaged plugin version $version" >> $env:GITHUB_STEP_SUMMARY
           npx --yes @elgato/cli@1.9.0 pack $root --output release --force --no-update-check
           if ($LASTEXITCODE) { throw 'Elgato packaging failed' }
           Copy-Item release/ninja.socialstream.streamdeck.streamDeckPlugin "$env:RUNNER_TEMP/input.zip"
@@ -130,7 +143,11 @@ jobs:
     permissions:
       actions: read
       contents: read
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2022' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -160,15 +177,16 @@ jobs:
         with:
           node-version: '20'
           package-manager-cache: false
-      - name: Verify the final plugin and exercise bundled actions
+          architecture: ${{ matrix.arch }}
+      - name: Verify the final plugin and exchange messages using its native runtime
         shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           $name = 'ninja.socialstream.streamdeck.streamDeckPlugin'
           if ((Get-Content signed/SHA256SUMS.txt) -ne "$((Get-FileHash "signed/$name").Hash)  $name") { throw 'Archive digest mismatch' }
           Copy-Item "signed/$name" "$env:RUNNER_TEMP/plugin.zip"
           Set-Location plugin
-          npm ci
-          if ($LASTEXITCODE) { throw 'Install failed' }
           Expand-Archive "$env:RUNNER_TEMP/plugin.zip" . -Force
           $root = 'ninja.socialstream.streamdeck.sdPlugin'
           foreach ($arch in 'x64','arm64') {
@@ -176,8 +194,16 @@ jobs:
             $sig = Get-AuthenticodeSignature $module
             if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate -or $sig.SignerCertificate.GetNameInfo('SimpleName', $false) -cne 'Steve Seguin') { throw "Invalid $arch module" }
           }
-          node -e "require('./ninja.socialstream.streamdeck.sdPlugin/node_modules/@node-datachannel/win32-x64-msvc/node_datachannel.node')"
-          if ($LASTEXITCODE) { throw 'Native runtime could not load' }
+          node scripts/check-packaged-channel.mjs $root $env:ARCH
+          if ($LASTEXITCODE) { throw 'Packaged native data channel failed' }
+      - name: Validate bundled actions and localized profiles
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        working-directory: plugin
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { throw 'Install failed' }
+          $root = 'ninja.socialstream.streamdeck.sdPlugin'
           npx --yes @elgato/cli@1.9.0 validate $root --no-update-check
           if ($LASTEXITCODE) { throw 'Invalid plugin' }
           npm run test:runtime
