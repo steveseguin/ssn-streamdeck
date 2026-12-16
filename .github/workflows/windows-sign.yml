@@ -103,18 +103,13 @@ jobs:
         shell: pwsh
         run: |
           $base = 'ninja.socialstream.streamdeck.sdPlugin/node_modules/@node-datachannel'
-          $zip = [IO.Compression.ZipFile]::Open("$env:RUNNER_TEMP/input.zip", 'Update')
-          try {
-            foreach ($arch in 'x64','arm64') {
-              $entry = "$base/win32-$arch-msvc/node_datachannel.node"
-              $file = (Get-Item "extracted/$entry").FullName
-              & $env:WINDOWS_SIGNER $file
-              $zip.GetEntry($entry).Delete()
-              [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file, $entry) | Out-Null
-            }
-          } finally { $zip.Dispose() }
+          foreach ($arch in 'x64','arm64') {
+            $file = (Get-Item "extracted/$base/win32-$arch-msvc/node_datachannel.node").FullName
+            & $env:WINDOWS_SIGNER $file
+          }
           $out = 'ninja.socialstream.streamdeck.streamDeckPlugin'
-          Copy-Item "$env:RUNNER_TEMP/input.zip" $out
+          python -I plugin/scripts/repack-signed.py "$env:RUNNER_TEMP/input.zip" extracted $out
+          if ($LASTEXITCODE) { throw 'Failed to verify repacked plugin' }
           "$((Get-FileHash $out).Hash.ToLowerInvariant())  $out" | Set-Content SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
