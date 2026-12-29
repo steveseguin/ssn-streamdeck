@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
+import { getCommandDefinition } from "./lib/command-registry.mjs";
 
 const outputDir = join(process.cwd(), "profiles");
 const pluginUuid = "ninja.socialstream.streamdeck";
@@ -46,6 +47,17 @@ const plusDialActions = {
 	"1,0": action("Chat Review", chatUuid, {})
 };
 
+const compactKeys = [
+	["setup", "nextInQueue", "nextPinned"],
+	["toggletimer", "selectwinner", "clearOverlay"]
+];
+const xlKeys = [
+	["setup", "nextInQueue", "nextPinned", "clearOverlay", "getQueueSize", "creditsPreview", "creditsTest", "creditsStart"],
+	["starttimer", "pausetimer", "toggletimer", "timeradd", "timersubtract", "gettimerstate", "getpollpresets", "closepoll"],
+	["startentries", "stopentries", "drawmode", "downloadwaitlist", "selectwinner", "startgiveaway", "closegiveaway", "drawgiveaway"],
+	["commerceShow", "commerceNext", "commerceHide", "commerceResume", "breaksShow", "breaksPreviousSpot", "breaksNextSpot", "breaksHide"]
+];
+
 await mkdir(outputDir, { recursive: true });
 
 await writeProfile(
@@ -83,7 +95,53 @@ await writeProfile("Social Stream Ninja Giveaways.streamDeckProfile", profileEnt
         "2,1":commandAction("Draw Giveaway","drawgiveaway",true), "3,1":commandAction("Cancel and Refund","cancelgiveaway",true),
         "4,1":commandAction("New Round","resetgiveaway",true) }
 }));
+await writeStarter("Mini", "20GAI9901", compactKeys);
+await writeStarter("XL", "20GAT9902", xlKeys);
+await writeStarter("Mobile", "VSD2/WiFi", compactKeys);
+await writeStarter("Pedal", "20GBF9901", [["nextPinned", "nextInQueue", "clearOverlay"]]);
+await writeStarter("Neo", "20GBJ9901", [
+	["setup", "nextInQueue", "nextPinned", "clearOverlay"],
+	["toggletimer", "startentries", "stopentries", "selectwinner"]
+]);
+await writeStarter("Virtual", "UI Stream Deck", compactKeys);
+await writeStarter("Galleon 100 SD", "GRETSCH", [
+	["setup", "nextInQueue", "nextPinned"],
+	["getQueueSize", "clearOverlay", "toggletimer"],
+	["startentries", "stopentries", "selectwinner"],
+	["creditsPreview", "creditsTest", "creditsStart"]
+], plusDialActions);
+await writeStarter("Plus XL", "20GBX9901", [
+	[...xlKeys[0], "clearDock"],
+	[...xlKeys[1], "getWorkflowTriggers"],
+	[...xlKeys[2], "getgiveawaystate"],
+	[...xlKeys[3], "breaksClearHighlight"]
+], plusDialActions);
 console.log("Generated Stream Deck starter profiles");
+
+async function writeStarter(modelName, deviceModel, rows, dialActions) {
+	const name = `Social Stream Ninja ${modelName}`;
+	const keyActions = {};
+	for (const [y, row] of rows.entries()) {
+		for (const [x, id] of row.entries()) {
+			const coordinate = `${x},${y}`;
+			if (id === "setup") {
+				keyActions[coordinate] = setupAction();
+			} else {
+				const command = getCommandDefinition(id);
+				keyActions[coordinate] = commandAction(command.label, id, command.defaultAwaitResponse);
+			}
+		}
+	}
+	await writeProfile(`${name}.streamDeckProfile`, profileEntries({
+		archiveId: stableUuid(`${name}/archive`).toUpperCase(),
+		currentPageId: stableUuid(`${name}/current`).toUpperCase(),
+		defaultPageId: stableUuid(`${name}/default`).toUpperCase(),
+		deviceModel,
+		name,
+		keyActions,
+		dialActions
+	}));
+}
 
 function setupAction() {
 	return action("Setup", setupUuid, {});
@@ -108,6 +166,7 @@ function profileEntries({ archiveId, currentPageId, defaultPageId, deviceModel, 
 		{ Actions: streamDeckActions(name, "Keypad", keyActions), Type: "Keypad" }
 	];
 	if (dialActions) controllers.push({ Actions: streamDeckActions(name, "Encoder", dialActions), Type: "Encoder" });
+	if (deviceModel === "20GBJ9901") controllers.push({ Actions: {}, Type: "Neo" });
 	return [
 		{
 			name: `${archiveId}.sdProfile/manifest.json`,

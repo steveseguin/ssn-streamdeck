@@ -1,6 +1,6 @@
 # Social Stream Ninja for Stream Deck
 
-Control chat, overlays, queues, timers, products, and desktop app sources from your Stream Deck.
+Control Social Stream Ninja (SSN) chat, overlays, queues, timers, products, and desktop app sources from your Stream Deck.
 
 [Download the plugin](https://github.com/steveseguin/ssn-streamdeck/releases/latest) · [Watch the 2-minute overview](https://cdn.jsdelivr.net/gh/steveseguin/ssn-streamdeck@media/ssn-streamdeck.mp4) · [Setup guide](https://socialstream.ninja/streamdeck/) · [All controls](https://socialstream.ninja/streamdeck/guide.html)
 
@@ -12,11 +12,20 @@ Requires Stream Deck 6.9 or newer on Windows 10+ or macOS 12+, and the Social St
 
 1. Download and open the **`.streamDeckPlugin`** file from the latest release.
 2. Keep Social Stream Ninja running. Copy your session ID from **Stream Deck Setup** in the desktop app, or **Settings** in the extension.
-3. Drag **Setup** onto a key. Open **Setup and connection** and paste your session ID or full overlay URL. Leave the connection mode on **Peer-to-peer**.
-4. Choose **Test Connection**. The Setup key shows **Online** when connected.
-5. Add a **Preset Command** key and choose a command. Keep its destination open, such as your dock for queue controls or the Credits page for credits.
+3. Select a key in the [starter profile](#starter-profiles) or drag **Setup** onto a key. Open **Setup and connection** and paste your session ID or full overlay URL. Leave the connection mode on **Peer-to-peer**.
+4. Choose **Test Connection**. Look for **Connection verified** in the app.
+5. Try a preset or add a **Preset Command** key and choose a command. Keep its destination open, such as your dock for queue controls or the Credits page for credits.
 
-Connection settings apply to all Social Stream Ninja actions and profiles. Keep your session ID and password private. Editable starter profiles are included; select one in Stream Deck to try it.
+All SSN actions and profiles share one connection. Keep your session ID and password private.
+
+## Starter profiles
+
+Select your device in the Stream Deck app and choose its Social Stream Ninja profile. If it's missing, download and open the matching file below, then choose the device for import.
+
+[Stream Deck / MK.2](https://raw.githubusercontent.com/steveseguin/ssn-streamdeck/main/plugin/profiles/Social%20Stream%20Ninja.streamDeckProfile) · [Mini](https://raw.githubusercontent.com/steveseguin/ssn-streamdeck/main/plugin/profiles/Social%20Stream%20Ninja%20Mini.streamDeckProfile) · [Neo](https://raw.githubusercontent.com/steveseguin/ssn-streamdeck/main/plugin/profiles/Social%20Stream%20Ninja%20Neo.streamDeckProfile) · [XL](https://raw.githubusercontent.com/steveseguin/ssn-streamdeck/main/plugin/profiles/Social%20Stream%20Ninja%20XL.streamDeckProfile) · [+](https://raw.githubusercontent.com/steveseguin/ssn-streamdeck/main/plugin/profiles/Social%20Stream%20Ninja%20Plus.streamDeckProfile) · [+ XL](https://raw.githubusercontent.com/steveseguin/ssn-streamdeck/main/plugin/profiles/Social%20Stream%20Ninja%20Plus%20XL.streamDeckProfile) · [Pedal](https://raw.githubusercontent.com/steveseguin/ssn-streamdeck/main/plugin/profiles/Social%20Stream%20Ninja%20Pedal.streamDeckProfile) · [Mobile](https://raw.githubusercontent.com/steveseguin/ssn-streamdeck/main/plugin/profiles/Social%20Stream%20Ninja%20Mobile.streamDeckProfile) · [Virtual](https://raw.githubusercontent.com/steveseguin/ssn-streamdeck/main/plugin/profiles/Social%20Stream%20Ninja%20Virtual.streamDeckProfile) · [Galleon 100 SD](https://raw.githubusercontent.com/steveseguin/ssn-streamdeck/main/plugin/profiles/Social%20Stream%20Ninja%20Galleon%20100%20SD.streamDeckProfile)
+
+- **Mobile and Virtual** need a grid at least 3 keys wide and 2 high.
+- **Pedal** uses Next Pinned on the left, Next in Queue in the center and Clear Overlay on the right. Select any pedal in the app to set up the connection.
 
 ## Choose your controls
 
@@ -25,8 +34,8 @@ Connection settings apply to all Social Stream Ninja actions and profiles. Keep 
 | **Setup** | Configure the shared connection and check its status. |
 | **Preset Command** | Choose a command, fill in any required settings, and preview its key title. |
 | **Custom Command** | Send a custom API command for an advanced workflow. |
-| **Timer Dial** | Turn to adjust the timer; press to start or pause. Requires Stream Deck +. |
-| **Chat Review** | Turn to browse chat; press to pin; tap the touchscreen to feature the next pinned message. Requires Stream Deck +. |
+| **Timer Dial** | Turn to adjust the timer. Press to start or pause. |
+| **Chat Review** | Turn to browse chat. Press to pin a message. Use **Next Pinned** or tap the touch strip to feature the next pinned message. |
 
 For desktop source controls, choose a source by name. Stopped sources stay in the list so you can start them again. **Set mute** offers Mute / Unmute; **Set visibility** offers Show / Hide. Visibility controls the source window in the desktop app.
 
@@ -36,7 +45,7 @@ Use **Refresh sources** after changing sources in the desktop app. If a saved so
 
 ## More ways to use it
 
-- **Timer shortcuts:** hold the dial while turning for larger steps. Hold the touchscreen above it to reset.
+- For larger timer steps, hold the dial while turning. On Stream Deck + and + XL, hold the touch strip above it to reset.
 - **Event Flow:** save and enable a flow with a **Run from Stream Deck / API** trigger. Choose **Run workflow**, refresh workflows, and select it. [Workflow guide](https://socialstream.ninja/beta/docs/streamdeck-event-flow.html).
 - **Breaks:** choose a Breaks display preset to show/hide the board or move/clear its highlight. Create the break in SSN first. These keys use the shared connection and leave buyer, stock and payment records in the private workspace. [Breaks guide](https://socialstream.ninja/docs/breaks.html#shortcuts).
 - **Products:** save and enable products in Social Stream Ninja, then use Show product, Next product, Hide products, or Resume products. Product state shows the selected, hidden, or scheduled state in SSN; it does not indicate OBS scene visibility. [Product guide](https://socialstream.ninja/docs/product-controls.html).

@@ -33,17 +33,17 @@
 <section id="setup"><h2>Connect once</h2>
 <ol><li><a href="https://github.com/steveseguin/ssn-streamdeck/releases/latest">Download the plugin</a> and open the <code>.streamDeckPlugin</code> file to install it.</li>
 <li>Keep SSApp or the Social Stream Ninja Chrome extension running and enabled. Copy your session ID from <strong>Stream Deck Setup</strong> in SSApp, or <strong>Settings</strong> in the extension.</li>
-<li>In the Stream Deck app, drag <strong>Setup</strong> onto a key and select it. Expand <strong>Setup and connection</strong> and paste your ID or full overlay URL.</li>
-<li>Keep <strong>Peer-to-peer (default)</strong> selected. Enter your session password if you use one, then choose <strong>Test Connection</strong>. Look for <strong>Online</strong> on the Setup key.</li>
+<li>In the Stream Deck app, select a key or pedal in your SSN profile or drag <strong>Setup</strong> onto a key. Expand <strong>Setup and connection</strong> and paste your ID or full overlay URL.</li>
+<li>Keep <strong>Peer-to-peer (default)</strong> selected. Enter your session password if you use one, then choose <strong>Test Connection</strong>. Look for <strong>Connection verified</strong> in the app.</li>
 <li>Add a <strong>Preset Command</strong> key, choose a command, and fill in any required value. Press the key to run it.</li></ol>
-<p>All SSN actions and profiles share one connection. Keep your session ID and password private.</p>
+<p>All SSN actions and profiles share one connection. Keep your session ID and password private. <a href="https://github.com/steveseguin/ssn-streamdeck#starter-profiles">Download a starter profile for your device</a>.</p>
 <details><summary>WebSocket and full overlay URLs</summary><p>For WebSocket mode, enable SSN's remote API control and select WebSocket in the plugin. Keep the default host <code>io.socialstream.ninja</code>, TLS on, send channel 1 and listen channel 2 unless you use a custom server.</p><p>Pasting a full overlay URL can also import its password and connection mode. Check those settings before testing.</p></details></section>
 <section id="actions"><h2>Choose an action</h2><div class="table-wrap"><table><thead><tr><th scope="col">Action</th><th scope="col">Place it on</th><th scope="col">How it works</th></tr></thead><tbody>
 <tr><td>Setup</td><td>Key</td><td>Holds the shared connection settings. The key only shows connection status.</td></tr>
 <tr><td>Preset Command</td><td>Key</td><td>Choose a command, fill in any required value, then press once.</td></tr>
 <tr><td>Custom Command</td><td>Key</td><td>Send any API action with an optional target and value (JSON for objects, arrays and booleans).</td></tr>
-<tr><td>Timer Dial</td><td>Stream Deck + dial</td><td>Adjust, start and pause SSN's shared stream timer.</td></tr>
-<tr><td>Chat Review</td><td>Stream Deck + dial</td><td>Browse recent chat, pin a message, and feature pinned messages.</td></tr>
+<tr><td>Timer Dial</td><td>Dial</td><td>Adjust, start and pause SSN's shared stream timer.</td></tr>
+<tr><td>Chat Review</td><td>Dial</td><td>Browse recent chat, pin a message, and feature pinned messages.</td></tr>
 </tbody></table></div><p>No dials? Timer presets work on regular keys. Multi Actions don’t wait for delayed Event Flow workflows.</p></section>
 <section id="sources"><h2>Control a desktop app source</h2><ol><li>Add a <strong>Preset Command</strong> key and choose a desktop source command, such as <strong>Start source</strong> or <strong>Set mute</strong>.</li><li>Choose the source by name. Stopped sources remain available so you can start them again.</li><li>For <strong>Set mute</strong>, choose <strong>Mute</strong> or <strong>Unmute</strong>. For <strong>Set visibility</strong>, choose <strong>Show</strong> or <strong>Hide</strong>. Visibility controls the source window in the desktop app.</li></ol><p>Use <strong>Refresh sources</strong> after changing sources in SSApp. If a saved source is unavailable, its value stays saved until you choose another. Use <strong>Edit ID or JSON</strong> for a manual source ID or advanced options.</p><p>The key preview shows the icon and title. Enter a short custom title to distinguish multiple sources; line breaks are supported.</p></section>
 <section id="timer"><h2>Timer Dial gestures</h2><div class="gesture">

@@ -1,10 +1,8 @@
 import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { build } from "esbuild";
+import { COMMANDS, getCommandKeyTitle } from "./lib/command-registry.mjs";
 
 // The catalogue uses the same definitions as key dispatch and icon generation.
-const compiled = await build({ entryPoints: ["src/api/command-registry.ts"], bundle: true, write: false, platform: "node", format: "esm", logLevel: "silent" });
-const { COMMANDS, getCommandKeyTitle } = await import("data:text/javascript;base64," + Buffer.from(compiled.outputFiles[0].text).toString("base64"));
 const inspectorCommands = Object.fromEntries(COMMANDS.map(({ id, label, ...definition }) => [id, { ...definition, keyTitle: getCommandKeyTitle(id) }]));
 await writeFile("ui/commands.js", "// Generated from src/api/command-registry.ts.\nwindow.SSN_STREAMDECK_COMMANDS = " + JSON.stringify(inspectorCommands, null, 2) + ";\n");
 const escape = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

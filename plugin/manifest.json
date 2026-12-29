@@ -43,6 +43,62 @@
 			"AutoInstall": true,
 			"DontAutoSwitchWhenInstalled": true,
 			"Readonly": false
+		},
+		{
+			"Name": "profiles/Social Stream Ninja Mini",
+			"DeviceType": 1,
+			"AutoInstall": true,
+			"DontAutoSwitchWhenInstalled": true,
+			"Readonly": false
+		},
+		{
+			"Name": "profiles/Social Stream Ninja XL",
+			"DeviceType": 2,
+			"AutoInstall": true,
+			"DontAutoSwitchWhenInstalled": true,
+			"Readonly": false
+		},
+		{
+			"Name": "profiles/Social Stream Ninja Mobile",
+			"DeviceType": 3,
+			"AutoInstall": true,
+			"DontAutoSwitchWhenInstalled": true,
+			"Readonly": false
+		},
+		{
+			"Name": "profiles/Social Stream Ninja Pedal",
+			"DeviceType": 5,
+			"AutoInstall": true,
+			"DontAutoSwitchWhenInstalled": true,
+			"Readonly": false
+		},
+		{
+			"Name": "profiles/Social Stream Ninja Neo",
+			"DeviceType": 9,
+			"AutoInstall": true,
+			"DontAutoSwitchWhenInstalled": true,
+			"Readonly": false
+		},
+		{
+			"Name": "profiles/Social Stream Ninja Virtual",
+			"DeviceType": 11,
+			"AutoInstall": true,
+			"DontAutoSwitchWhenInstalled": true,
+			"Readonly": false
+		},
+		{
+			"Name": "profiles/Social Stream Ninja Galleon 100 SD",
+			"DeviceType": 12,
+			"AutoInstall": true,
+			"DontAutoSwitchWhenInstalled": true,
+			"Readonly": false
+		},
+		{
+			"Name": "profiles/Social Stream Ninja Plus XL",
+			"DeviceType": 13,
+			"AutoInstall": true,
+			"DontAutoSwitchWhenInstalled": true,
+			"Readonly": false
 		}
 	],
 	"Actions": [
@@ -114,7 +170,7 @@
 		{
 			"UUID": "ninja.socialstream.streamdeck.timer-dial",
 			"Name": "Timer Dial",
-			"Tooltip": "Adjust and monitor the Social Stream Ninja timer from a Stream Deck + dial.",
+			"Tooltip": "Adjust and monitor the Social Stream Ninja timer with a dial.",
 			"Icon": "imgs/actions/timer",
 			"Controllers": ["Encoder"],
 			"States": [{ "Name": "Ready", "Image": "imgs/state-neutral", "ShowTitle": false }],
